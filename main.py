@@ -199,13 +199,23 @@ class Plugin:
             status = 'ok'
         else:
             status = 'content_mismatch'
+        liveprog_file_result = self.jdsp.get('liveprog_file')
+        liveprog_enable_result = self.jdsp.get('liveprog_enable')
+        liveprog_file_error = JdspProxy.has_error(liveprog_file_result)
+        liveprog_enable_error = JdspProxy.has_error(liveprog_enable_result)
+        liveprog_file = None if liveprog_file_error else (JdspProxy.unwrap(liveprog_file_result) or '').strip()
+        liveprog_enable = None if liveprog_enable_error else (JdspProxy.unwrap(liveprog_enable_result) or '').strip()
         result = {
             'build_id': DECKSP_BUILD_ID,
             'plugin_dir': decky.DECKY_PLUGIN_DIR,
             'source': source_info,
             'destination': destination_info,
             'same_content': bool(same_content),
-            'status': status
+            'status': status,
+            'liveprog_file': liveprog_file,
+            'liveprog_enable': liveprog_enable,
+            'liveprog_file_error': JdspProxy.unwrap(liveprog_file_result) if liveprog_file_error else None,
+            'liveprog_enable_error': JdspProxy.unwrap(liveprog_enable_result) if liveprog_enable_error else None
         }
         log.info(f'EQ script diagnostics: {json.dumps(result, ensure_ascii=False)}')
         return result
