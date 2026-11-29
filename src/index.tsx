@@ -9,38 +9,21 @@ import { QAMDataProvider } from './components/dataProviders/QAMDataProvider';
 import { profileManager } from './controllers/ProfileManager';
 import { InfoPage } from './components/routePages/InfoPage';
 import { QAMStyles } from './components/qam/QAMStyles';
-import { FC, useEffect } from 'react';
-import { usePluginStateContext } from './hooks/contextHooks';
-import { DSPPageTypes, getDSPPages, defineDefaultDspPageOrder, validateDSPPageOrder, DSPPageOrder } from './defines/dspPageTypeDictionary';
+import { FC } from 'react';
+import { QAMEQHomePage, QAMEQEditorPage } from './components/qam/pager/QAMEQPages';
 
 export default definePlugin(() => {
     routerHook.addRoute(infoRoute, () => <InfoPage />);
     const disposePlugin = PluginManager.init();
     const pagerLinker = new PagerLinker();
 
-    const defaultDspPageOrder = defineDefaultDspPageOrder([
-        DSPPageTypes.MAIN,
-        DSPPageTypes.EQ,
-        DSPPageTypes.COMPANDER,
-        DSPPageTypes.STEREO,
-        DSPPageTypes.REVERB,
-        DSPPageTypes.BASS_TUBE,
-        DSPPageTypes.EEL,
-        DSPPageTypes.DDC_CONVOLVER,
-    ]);
-
-    const PagerWrapper: FC<{}> = ({ }) => {
-        const { data, setData } = usePluginStateContext();
-        const pageOrder = validateDSPPageOrder(data?.settings.dspPageOrder);
-        const dynamicPages = getDSPPages((pageOrder) as DSPPageOrder ?? defaultDspPageOrder);
-        useEffect(() => { !pageOrder && setData?.((data) => !data ? data : ({ ...data, settings: { ...data.settings, dspPageOrder: defaultDspPageOrder } })) }, []);
-        return (
-            <QAMPager pagerLinker={pagerLinker}>
-                <QAMPluginSettingsPage />
-                {dynamicPages}
-            </QAMPager>
-        );
-    };
+    const PagerWrapper: FC<{}> = ({ }) => (
+        <QAMPager pagerLinker={pagerLinker}>
+            <QAMEQHomePage />
+            <QAMEQEditorPage />
+            <QAMPluginSettingsPage />
+        </QAMPager>
+    );
 
     return {
         name: PLUGIN_NAME,
