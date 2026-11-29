@@ -30,8 +30,6 @@ export const QAMPluginSettingsPage: FC<{}> = ({ }) => {
         setIsCheckingEqScript(true);
         try {
             const result = await Backend.getEqScriptDiagnostics();
-            const source = result.source;
-            const destination = result.destination;
             const message = [
                 `Build: ${result.build_id}`,
                 `Script files: ${result.status}`,
