@@ -385,7 +385,7 @@ export const QAMEQEditorPage: FC = () => {
                     </Field>
                 </PanelSectionRow>
                 <PanelSectionRow>
-                    <Field label='Profile name'>
+                    <Field label='Profile name' childrenLayout='below'>
                         <TextField value={name} onChange={event => setName(event.target.value)} placeholder='New profile name' />
                     </Field>
                 </PanelSectionRow>
@@ -407,17 +407,17 @@ export const QAMEQEditorPage: FC = () => {
                             </Field>
                         </PanelSectionRow>
                         <PanelSectionRow>
-                            <Field label='Frequency (Hz)'>
+                            <Field label='Frequency (Hz)' childrenLayout='below'>
                                 <TextField value={String(filter.frequency)} onChange={event => updateFilter(filter.id, { frequency: Number(event.target.value) || 20 })} />
                             </Field>
                         </PanelSectionRow>
                         <PanelSectionRow>
-                            <Field label='Gain (dB)'>
+                            <Field label='Gain (dB)' childrenLayout='below'>
                                 <TextField value={String(filter.gain)} onChange={event => updateFilter(filter.id, { gain: Number(event.target.value) || 0 })} />
                             </Field>
                         </PanelSectionRow>
                         <PanelSectionRow>
-                            <Field label='Q factor'>
+                            <Field label='Q factor' childrenLayout='below'>
                                 <TextField value={String(filter.q)} onChange={event => updateFilter(filter.id, { q: Number(event.target.value) || 0.1 })} />
                             </Field>
                         </PanelSectionRow>
