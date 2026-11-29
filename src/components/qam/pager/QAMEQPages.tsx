@@ -167,7 +167,7 @@ function generateEELScript(profileName: string, data: EQProfileData): string {
         'spl1 = spl1 * 10 ^ (preamp / 20);',
         ''
     );
-    return lines.join('\\n');
+    return lines.join('\n');
 }
 
 const emptyProfileData = (): EQProfileData => ({ preamp: 0, left_offset: 0, filters: [] });
