@@ -31,13 +31,24 @@ copy over it. First decide whether to replace the existing plugin; back up any
 important profiles/settings before uninstalling it. The fork uses the same
 plugin identity as DeckSP.
 
-## 3. Update
+## 3. Update from inside DeckSP
 
-After a newer workflow run succeeds, install the same URL again through
-**Install Plugin from URL**. Decky downloads the newly published ZIP.
+After the plugin has been installed once, future testing builds can be installed
+from the plugin itself:
 
-This first iteration deliberately uses a manual update action. It does not
-silently replace plugin files or introduce a self-updater.
+1. Wait until **Build DeckSP testing release** has completed successfully for the latest push.
+2. Open DeckSP in the Quick Access Menu.
+3. Open **Plugin** settings.
+4. Select **Install latest DeckSP testing update** and wait for the confirmation toast.
+5. Restart Steam Deck or Decky Loader so the updated frontend and backend are loaded.
+
+The updater downloads the fixed `testing` release asset from this repository,
+validates the ZIP structure and DeckSP metadata, then copies the plugin files
+into DeckSP's installed directory. User settings and profiles are stored outside
+that directory and are not replaced.
+
+The initial installation still uses **Install Plugin from URL**. The in-plugin
+updater is for subsequent updates. It does not restart Decky automatically.
 
 ## Notes
 
