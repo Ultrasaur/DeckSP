@@ -23,7 +23,7 @@ from utils import SettingDef, compare_versions, flatpak_CMD, get_xauthority, wra
 import decky
 
 APPLICATION_ID = "me.timschneeberger.jdsp4linux"
-DECKSP_BUILD_ID = '1.2.0'
+DECKSP_BUILD_ID = '1.2.1'
 JDSP_LOG_DIR =  os.path.join(decky.DECKY_PLUGIN_LOG_DIR, 'jdsp')
 JDSP_LOG = os.path.join(JDSP_LOG_DIR, 'jdsp.log')
 JDSP_MIN_VER = '2.7.0'
@@ -639,8 +639,8 @@ class Plugin:
 
     # general-frontend-call
     async def update_testing_build(self):
-        """Download, validate and safely update writable plugin files in place."""
-        release_url = 'https://api.github.com/repos/Ultrasaur/DeckSP/releases/tags/testing'
+        """Download, validate and safely update writable plugin files from the stable main release."""
+        release_url = 'https://api.github.com/repos/Ultrasaur/DeckSP/releases/tags/stable'
         max_archive_size = 50 * 1024 * 1024
         stage = 'reading GitHub release information'
 
@@ -650,7 +650,7 @@ class Plugin:
                 headers={
                     'Accept': 'application/vnd.github+json',
                     'X-GitHub-Api-Version': '2022-11-28',
-                    'User-Agent': 'DeckSP-testing-updater'
+                    'User-Agent': 'DeckSP-stable-updater'
                 }
             )
             with urlopen(request, timeout=45) as response:
@@ -659,8 +659,8 @@ class Plugin:
                 raise RuntimeError('GitHub release metadata is unexpectedly large.')
             release = json.loads(release_data.decode('utf-8'))
 
-            if release.get('tag_name') != 'testing' or not release.get('prerelease'):
-                raise RuntimeError('The testing release metadata is not valid.')
+            if release.get('tag_name') != 'stable' or release.get('prerelease'):
+                raise RuntimeError('The stable release metadata is not valid.')
             asset = next((item for item in release.get('assets', []) if item.get('name') == 'DeckSP.zip'), None)
             if asset is None or not asset.get('browser_download_url'):
                 raise RuntimeError('DeckSP.zip was not found in the testing release.')
@@ -807,7 +807,7 @@ class Plugin:
             # the bundled asset. init_user() repeats this check on the next startup.
             eq_script_synced = self._install_bundled_eel_script()
             log.info(
-                'DeckSP testing build installed. '
+                'DeckSP stable build installed. '
                 f'Bundled EQ script sync: {"success" if eq_script_synced else "failed"}. '
                 'Restart now to load the updated plugin.'
             )
@@ -818,7 +818,7 @@ class Plugin:
                 'restart_required': True
             }
         except Exception as e:
-            log.exception(f'DeckSP testing updater failed while {stage}')
+            log.exception(f'DeckSP stable updater failed while {stage}')
             stage_codes = {
                 'reading GitHub release information': ('UPD-001', 'release'),
                 'downloading DeckSP.zip': ('UPD-002', 'download'),
