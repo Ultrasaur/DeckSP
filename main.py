@@ -585,6 +585,7 @@ class Plugin:
                         log.info('DeckSP plugin backup restored successfully')
                     except Exception as restore_error:
                         log.exception('CRITICAL: DeckSP plugin backup restoration failed')
+                        stage = 'restoring the backup after a failed copy'
                         raise RuntimeError(
                             f'Update copy failed ({copy_error}); backup restoration also failed ({restore_error}).'
                         ) from restore_error
@@ -598,7 +599,32 @@ class Plugin:
             }
         except Exception as e:
             log.exception(f'DeckSP testing updater failed while {stage}')
-            return wrap_error(f'DeckSP update failed while {stage}: {type(e).__name__}: {e}')
+            stage_codes = {
+                'reading GitHub release information': ('UPD-001', 'release'),
+                'downloading DeckSP.zip': ('UPD-002', 'download'),
+                'validating the ZIP archive': ('UPD-003', 'archive'),
+                'preparing a backup of the installed plugin': ('UPD-007', 'backup'),
+                'copying the update into the plugin directory': ('UPD-004', 'copy'),
+                'restoring the backup after a failed copy': ('UPD-005', 'restore')
+            }
+            code, label = stage_codes.get(stage, ('UPD-006', 'update'))
+            if isinstance(e, PermissionError):
+                reason = 'permission denied'
+            elif isinstance(e, FileNotFoundError):
+                reason = 'not found'
+            elif isinstance(e, FileExistsError):
+                reason = 'already exists'
+            elif isinstance(e, OSError) and getattr(e, 'errno', None) == 28:
+                reason = 'no space'
+            elif isinstance(e, OSError) and getattr(e, 'errno', None) == 30:
+                reason = 'read-only'
+            elif isinstance(e, zipfile.BadZipFile):
+                reason = 'bad ZIP'
+            elif label == 'restore':
+                reason = 'restore failed'
+            else:
+                reason = type(e).__name__[:18]
+            return wrap_error(f'{code}|{label}|{reason}')
 
     # general-frontend-call
     async def get_static_data(self):
