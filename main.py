@@ -501,8 +501,24 @@ class Plugin:
         OnDisk.init_user(userId, accountName)
         OnDisk.shared.user_map.setSetting(userId, [accountName, personaName])
         self._init_defaults()
+        previous_script = ''
+        if self.jdsp_install_state:
+            previous_result = self.jdsp.get('liveprog_file')
+            if not JdspProxy.has_error(previous_result):
+                previous_script = (JdspProxy.unwrap(previous_result) or '').strip()
         self._clean_eel_cache()
         self._install_bundled_eel_script()
+
+        active_profile = OnDisk.user.settings.getSetting('activeEqProfile')
+        if not active_profile:
+            previous_name = os.path.basename(previous_script)
+            active_profile = 'Sony Inzone H6 Air' if previous_name == 'Sony Inzone H6 Air.eel' else 'Default'
+            OnDisk.user.settings.setSetting('activeEqProfile', active_profile)
+        if self.jdsp_install_state:
+            try:
+                self._load_eq_profile(active_profile)
+            except Exception as e:
+                log.exception(f'Unable to restore active EQ profile {active_profile}: {e}')
         self.vdc_handler = VdcDbHandler(os.path.join(decky.DECKY_PLUGIN_DIR, 'resources', 'DDCData.json'))
         log.info(f'User {accountName} ({userId}) logged in')
         return OnDisk.user.settings.settings
