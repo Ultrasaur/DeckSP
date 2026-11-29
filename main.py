@@ -213,48 +213,145 @@ class Plugin:
         log.info(f'EQ script diagnostics: {json.dumps(result, ensure_ascii=False)}')
         return result
 
+    def _eq_profiles_dir(self):
+        return os.path.join(OnDisk.user.settings.settings_directory, 'eq-profiles')
+
+    def _liveprog_dir(self):
+        return os.path.expanduser('~/.var/app/me.timschneeberger.jdsp4linux/config/jamesdsp/liveprog')
+
+    def _safe_eq_profile_name(self, name):
+        name = str(name or '').strip()
+        if not name or name.lower() == 'default' or len(name) > 64:
+            raise ValueError('Invalid or reserved EQ profile name')
+        if name in ('.', '..') or any(ch in name for ch in '/\\\\'):
+            raise ValueError('EQ profile name contains invalid characters')
+        if any(ord(ch) < 32 for ch in name):
+            raise ValueError('EQ profile name contains control characters')
+        return name
+
+    def _eq_profile_path(self, name):
+        if name == 'Default':
+            return os.path.join(decky.DECKY_PLUGIN_DIR, 'assets', 'parametric_stereo_eq_8_controls.eel')
+        safe_name = self._safe_eq_profile_name(name)
+        directory = os.path.realpath(self._eq_profiles_dir())
+        path = os.path.realpath(os.path.join(directory, safe_name + '.eel'))
+        if os.path.dirname(path) != directory:
+            raise ValueError('Invalid EQ profile path')
+        return path
+
     def _install_bundled_eel_script(self):
-        """Synchronize bundled EQ profiles to JamesDSP Liveprog."""
-        liveprog_dir = os.path.expanduser('~/.var/app/me.timschneeberger.jdsp4linux/config/jamesdsp/liveprog')
-        profiles = (
-            ('parametric_stereo_eq_8_controls.eel',
-             'DeckSP_Parametric_Stereo_EQ_8_Controls.eel'),
-            ('Sony Inzone H6 Air.eel',
-             'Sony Inzone H6 Air.eel'),
-        )
+        """Install the built-in Default and seed the writable Sony user profile once."""
         try:
+            profile_dir = self._eq_profiles_dir()
+            liveprog_dir = self._liveprog_dir()
+            os.makedirs(profile_dir, exist_ok=True)
             os.makedirs(liveprog_dir, exist_ok=True)
-            all_ok = True
-            for source_name, destination_name in profiles:
-                source = os.path.join(decky.DECKY_PLUGIN_DIR, 'assets', source_name)
-                destination = os.path.join(liveprog_dir, destination_name)
-                temporary = destination + '.decksp-update'
-                if not os.path.isfile(source):
-                    log.error(f'Bundled EQ script was not found: {source}')
-                    all_ok = False
-                    continue
 
-                source_info = self._eq_script_file_info(source)
-                destination_info = self._eq_script_file_info(destination)
-                if (source_info.get('sha256') and
-                        source_info.get('sha256') == destination_info.get('sha256')):
-                    log.info(f'JamesDSP EQ profile is already up to date: {destination_name}')
-                    continue
+            sony_destination = os.path.join(profile_dir, 'Sony Inzone H6 Air.eel')
+            legacy_sony = os.path.join(liveprog_dir, 'Sony Inzone H6 Air.eel')
+            sony_source = os.path.join(decky.DECKY_PLUGIN_DIR, 'assets', 'Sony Inzone H6 Air.eel')
+            if not os.path.exists(sony_destination):
+                seed_source = legacy_sony if os.path.isfile(legacy_sony) else sony_source
+                if os.path.isfile(seed_source):
+                    shutil.copy2(seed_source, sony_destination)
+                    log.info('Initialized writable Sony Inzone H6 Air user profile')
 
-                shutil.copyfile(source, temporary)
-                os.replace(temporary, destination)
-                log.info(f'Updated JamesDSP EQ profile: {destination}')
-            return all_ok
+            default_source = self._eq_profile_path('Default')
+            default_liveprog = os.path.join(liveprog_dir, 'DeckSP_Default_EQ.eel')
+            if os.path.isfile(default_source) and not os.path.exists(default_liveprog):
+                shutil.copy2(default_source, default_liveprog)
+            return os.path.isfile(default_source) and os.path.isfile(default_liveprog)
         except Exception as e:
-            log.exception(f'Unable to synchronize bundled EQ profiles: {e}')
-            for _, destination_name in profiles:
-                temporary = os.path.join(liveprog_dir, destination_name + '.decksp-update')
-                try:
-                    if os.path.exists(temporary):
-                        os.remove(temporary)
-                except OSError:
-                    log.exception(f'Unable to remove temporary EQ profile: {temporary}')
+            log.exception(f'Unable to initialize EQ profiles: {e}')
             return False
+
+    def _copy_eq_profile_to_liveprog(self, name):
+        source = self._eq_profile_path(name)
+        if not os.path.isfile(source):
+            raise FileNotFoundError(f'EQ profile not found: {name}')
+        liveprog_dir = self._liveprog_dir()
+        os.makedirs(liveprog_dir, exist_ok=True)
+        destination_name = 'DeckSP_Default_EQ.eel' if name == 'Default' else self._safe_eq_profile_name(name) + '.eel'
+        destination = os.path.join(liveprog_dir, destination_name)
+        temporary = destination + '.decksp-update'
+        shutil.copy2(source, temporary)
+        os.replace(temporary, destination)
+        return destination
+
+    def _load_eq_profile(self, name):
+        path = self._copy_eq_profile_to_liveprog(name)
+        result = self.jdsp.set_and_commit('liveprog_file', '')
+        if JdspProxy.has_error(result):
+            raise RuntimeError(f'Could not clear previous EQ script: {JdspProxy.unwrap(result)}')
+        result = self.jdsp.set_and_commit('liveprog_file', path)
+        if JdspProxy.has_error(result):
+            raise RuntimeError(f'JamesDSP rejected EQ script: {JdspProxy.unwrap(result)}')
+        OnDisk.user.settings.setSetting('activeEqProfile', name)
+        return {'name': name, 'path': path}
+
+    # general-frontend-call
+    async def get_eq_profiles(self):
+        profile_dir = self._eq_profiles_dir()
+        os.makedirs(profile_dir, exist_ok=True)
+        profiles = [{'name': 'Default', 'built_in': True}]
+        for filename in sorted(os.listdir(profile_dir), key=str.casefold):
+            if filename.lower().endswith('.eel'):
+                name = filename[:-4]
+                if name and name != 'Default' and os.path.isfile(os.path.join(profile_dir, filename)):
+                    profiles.append({'name': name, 'built_in': False})
+        active = OnDisk.user.settings.getSetting('activeEqProfile') or 'Default'
+        if not any(item['name'] == active for item in profiles):
+            active = 'Default'
+        return {'profiles': profiles, 'active': active}
+
+    # general-frontend-call
+    async def select_eq_profile(self, name):
+        try:
+            return self._load_eq_profile(name)
+        except Exception as e:
+            log.exception(f'Unable to select EQ profile {name}: {e}')
+            return wrap_error(e)
+
+    # general-frontend-call
+    async def save_eq_profile(self, name, script):
+        try:
+            name = self._safe_eq_profile_name(name)
+            if not isinstance(script, str) or len(script.encode('utf-8')) > 262144:
+                raise ValueError('EQ script is invalid or too large')
+            if '@init' not in script or '@sample' not in script:
+                raise ValueError('EQ script must contain @init and @sample sections')
+            profile_dir = self._eq_profiles_dir()
+            os.makedirs(profile_dir, exist_ok=True)
+            destination = self._eq_profile_path(name)
+            temporary = destination + '.decksp-save'
+            with open(temporary, 'w', encoding='utf-8', newline='\\n') as output:
+                output.write(script)
+            os.replace(temporary, destination)
+            active = OnDisk.user.settings.getSetting('activeEqProfile') or 'Default'
+            if active == name:
+                self._load_eq_profile(name)
+            return {'name': name, 'saved': True}
+        except Exception as e:
+            log.exception(f'Unable to save EQ profile {name}: {e}')
+            return wrap_error(e)
+
+    # general-frontend-call
+    async def delete_eq_profile(self, name):
+        try:
+            name = self._safe_eq_profile_name(name)
+            active = OnDisk.user.settings.getSetting('activeEqProfile') or 'Default'
+            if active == name:
+                self._load_eq_profile('Default')
+            path = self._eq_profile_path(name)
+            if not os.path.isfile(path):
+                raise FileNotFoundError(f'EQ profile not found: {name}')
+            os.remove(path)
+            OnDisk.user.eel_cache.removeSetting(path)
+            OnDisk.user.eel_cache.commit()
+            return {'name': name, 'deleted': True, 'active': active == name}
+        except Exception as e:
+            log.exception(f'Unable to delete EQ profile {name}: {e}')
+            return wrap_error(e)
 
     def _clean_eel_cache(self):
         deleted = False
