@@ -23,7 +23,7 @@ from utils import SettingDef, compare_versions, flatpak_CMD, get_xauthority, wra
 import decky
 
 APPLICATION_ID = "me.timschneeberger.jdsp4linux"
-DECKSP_BUILD_ID = 'eq-diagnostics-v1-2026-11-29'
+DECKSP_BUILD_ID = '1.1.4'
 JDSP_LOG_DIR =  os.path.join(decky.DECKY_PLUGIN_LOG_DIR, 'jdsp')
 JDSP_LOG = os.path.join(JDSP_LOG_DIR, 'jdsp.log')
 JDSP_MIN_VER = '2.7.0'
@@ -648,7 +648,7 @@ class Plugin:
             )
             return {
                 'updated': True,
-                'version': release.get('tag_name', 'testing'),
+                'version': DECKSP_BUILD_ID,
                 'eq_script_synced': eq_script_synced,
                 'restart_required': True
             }
