@@ -21,6 +21,7 @@ export type PluginSetEELParamMethod = 'set_eel_param';
 export type PluginResetEELParamsMethod = 'reset_eel_params';
 export type PluginGetVdcDbSelectionsMethod = 'get_vdc_db_selections';
 export type PluginUpdateTestingBuildMethod = 'update_testing_build';
+export type PluginGetEqScriptDiagnosticsMethod = 'get_eq_script_diagnostics';
 export type PluginSetVdcDbSelectionMethod = 'set_vdc_db_selection';
 
 
@@ -40,7 +41,8 @@ export type PluginMethod =
     PluginResetEELParamsMethod |
     PluginGetVdcDbSelectionsMethod |
     PluginSetVdcDbSelectionMethod |
-    PluginUpdateTestingBuildMethod;
+    PluginUpdateTestingBuildMethod |
+    PluginGetEqScriptDiagnosticsMethod;
 
 export type PluginMethodArgs<Method extends PluginMethod> =
     Method extends PluginInitUserMethod ? [userId: string, accountName: string, personaName: string] :
@@ -63,6 +65,7 @@ export type PluginMethodResponse<Method extends PluginMethod> =
     Method extends PluginGetEELParamsAndDescMethod ? EELData :
     Method extends PluginGetVdcDbSelectionsMethod ? { [presetName: string]: string } :
     Method extends PluginUpdateTestingBuildMethod ? { updated: boolean, version: string, restart_required: boolean } :
+    Method extends PluginGetEqScriptDiagnosticsMethod ? { build_id: string, plugin_dir: string, source: { path: string, exists: boolean, size?: number, modified?: string, sha256?: string, error?: string }, destination: { path: string, exists: boolean, size?: number, modified?: string, sha256?: string, error?: string }, same_content: boolean, status: string } :
     never;
 
 interface PluginMethodError {
@@ -188,6 +191,9 @@ export class Backend {
     }
     static async updateTestingBuild() {
         return await this.callPlugin('update_testing_build');
+    }
+    static async getEqScriptDiagnostics() {
+        return await this.callPlugin('get_eq_script_diagnostics');
     }
     static async getStaticData() {
         return await this.callPlugin('get_static_data');
