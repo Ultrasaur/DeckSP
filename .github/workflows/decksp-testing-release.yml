@@ -42,11 +42,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          package_dir="$RUNNER_TEMP/decksp-package"
-          rm -rf "$package_dir"
+          package_parent="$RUNNER_TEMP/decksp-package"
+          package_dir="$package_parent/DeckSP"
+          rm -rf "$package_parent"
           mkdir -p "$package_dir"
 
-          cp plugin.json main.py "$package_dir/"
+          # Decky's URL installer expects the ZIP to contain one plugin
+          # directory, with plugin.json and dist/index.js inside it.
+          cp plugin.json package.json main.py README.md LICENSE "$package_dir/"
           cp -R dist py_modules defaults assets "$package_dir/"
 
           # The repository's resources entry is a symlink to defaults/resources.
@@ -54,8 +57,22 @@ jobs:
           mkdir -p "$package_dir/resources"
           cp -R defaults/resources/. "$package_dir/resources/"
 
-          (cd "$package_dir" && zip -qr "$GITHUB_WORKSPACE/DeckSP.zip" .)
+          (cd "$package_parent" && zip -qr "$GITHUB_WORKSPACE/DeckSP.zip" DeckSP)
           unzip -l DeckSP.zip
+          test -f "$package_dir/plugin.json"
+          test -f "$package_dir/dist/index.js"
+          test -f "$package_dir/main.py"
+          python - <<'PY'
+          from zipfile import ZipFile
+          import json
+          with ZipFile("DeckSP.zip") as archive:
+              names = archive.namelist()
+              assert "DeckSP/plugin.json" in names
+              assert "DeckSP/dist/index.js" in names
+              assert not any(name.startswith("/") for name in names)
+              metadata = json.loads(archive.read("DeckSP/plugin.json"))
+              assert metadata["name"] == "DeckSP"
+          PY
 
       - name: Publish or update testing release
         env:
