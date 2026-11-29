@@ -1,8 +1,8 @@
 import { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { ButtonItem, Dropdown, Field, PanelSection, PanelSectionRow, SingleDropdownOption, TextField, showModal } from '@decky/ui';
 import { Backend } from '../../../controllers/Backend';
-import { useDspSettingsContext, useEELDataContext } from '../../../hooks/contextHooks';
-import { EQProfile, EQProfilesData, EELParameterType } from '../../../types/types';
+import { useDspSettingsContext, useEELDataContext, useEELTriggerContext } from '../../../hooks/contextHooks';
+import { EQProfile, EQProfilesData } from '../../../types/types';
 import { ParameterToggle } from '../../dspParamControls/base/ParameterToggle';
 import { ThrottledWaitSlider } from '../../waitable/WaitSlider';
 import { QAMPage } from './QAMPage';
@@ -14,6 +14,8 @@ export const QAMEQHomePage: FC = () => {
     const { data: eelData, setData: setEelData, ready } = useEELDataContext();
     const [profiles, setProfiles] = useState<EQProfilesData>();
     const [busy, setBusy] = useState(false);
+    const { setData: triggerEelReload } = useEELTriggerContext();
+    const { data: dspSettings, setData: setDspSettings } = useDspSettingsContext();
 
     const refresh = useCallback(async () => {
         const result = await Backend.getEqProfiles();
@@ -133,6 +135,7 @@ export const QAMEQEditorPage: FC = () => {
         setBusy(true);
         try {
             await Backend.saveEqProfile(targetName, script);
+            triggerEelReload?.({});
             await refresh();
             setSelected(targetName);
             setName(targetName);
@@ -153,7 +156,11 @@ export const QAMEQEditorPage: FC = () => {
                 onOK={async () => {
                     setBusy(true);
                     try {
-                        await Backend.deleteEqProfile(selected);
+                        const deleted = await Backend.deleteEqProfile(selected);
+                        if (deleted.active) {
+                            const fallback = await Backend.selectEqProfile('Default');
+                            if (dspSettings) setDspSettings?.({ ...dspSettings, liveprog_file: fallback.path });
+                        }
                         await refresh();
                         await load('Default');
                         toast('EQ profile', 'Deleted');
