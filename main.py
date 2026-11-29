@@ -214,20 +214,37 @@ class Plugin:
         return result
 
     def _install_bundled_eel_script(self):
+        """Synchronize the bundled EQ script to JamesDSP without needless rewrites."""
         source = os.path.join(decky.DECKY_PLUGIN_DIR, 'assets', 'parametric_stereo_eq_8_controls.eel')
         liveprog_dir = os.path.expanduser('~/.var/app/me.timschneeberger.jdsp4linux/config/jamesdsp/liveprog')
         destination = os.path.join(liveprog_dir, 'DeckSP_Parametric_Stereo_EQ_8_Controls.eel')
+        temporary = destination + '.decksp-update'
 
         try:
             if not os.path.isfile(source):
                 log.error(f'Bundled parametric EQ script was not found: {source}')
-                return
+                return False
 
             os.makedirs(liveprog_dir, exist_ok=True)
-            shutil.copyfile(source, destination)
-            log.info(f'Installed bundled 8-control parametric EQ script: {destination}')
+            source_info = self._eq_script_file_info(source)
+            destination_info = self._eq_script_file_info(destination)
+            if (source_info.get('sha256') and
+                    source_info.get('sha256') == destination_info.get('sha256')):
+                log.info('Bundled parametric EQ script is already up to date')
+                return True
+
+            shutil.copyfile(source, temporary)
+            os.replace(temporary, destination)
+            log.info(f'Updated bundled 8-control parametric EQ script: {destination}')
+            return True
         except Exception as e:
-            log.error(f'Unable to install bundled parametric EQ script: {e}')
+            log.exception(f'Unable to synchronize bundled parametric EQ script: {e}')
+            try:
+                if os.path.exists(temporary):
+                    os.remove(temporary)
+            except OSError:
+                log.exception('Unable to remove temporary EQ script update')
+            return False
 
     def _clean_eel_cache(self):
         deleted = False
@@ -593,10 +610,18 @@ class Plugin:
                             log.exception(f'Failed to restore {"/".join(relative_parts)}')
                     raise
 
-            log.info('DeckSP testing build installed. Restart Decky Loader to load the updated plugin.')
+            # Keep the JamesDSP Liveprog copy in sync immediately after updating
+            # the bundled asset. init_user() repeats this check on the next startup.
+            eq_script_synced = self._install_bundled_eel_script()
+            log.info(
+                'DeckSP testing build installed. '
+                f'Bundled EQ script sync: {"success" if eq_script_synced else "failed"}. '
+                'Restart Decky Loader to load the updated plugin.'
+            )
             return {
                 'updated': True,
                 'version': release.get('tag_name', 'testing'),
+                'eq_script_synced': eq_script_synced,
                 'restart_required': True
             }
         except Exception as e:
