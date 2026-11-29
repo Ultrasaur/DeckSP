@@ -20,7 +20,7 @@ right_q = 0.707;
 function Peak_Set(frequency gain_db q) (
     safe_freq = min(max(frequency, 20), srate * 0.49);
     safe_q = max(q, 0.1);
-    A = 10 ^ (gain_db / 40);
+    A = pow(10, gain_db / 40);
     w0 = 2 * $PI * safe_freq / srate;
     cw = cos(w0);
     sw = sin(w0);
