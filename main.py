@@ -121,43 +121,36 @@ class Plugin:
         OnDisk.user.profiles.setDefaults(ProfileSetting.defaults())    
         
     def _handle_jdsp_install(self):
+        """Check the local JamesDSP installation without accessing the network."""
+        log.info('Checking local JamesDSP installation...')
         try:
-            flatpak_CMD(['--user', 'remote-add', '--if-not-exists', 'flathub', 'https://dl.flathub.org/repo/flathub.flatpakrepo'])
-        except subprocess.CalledProcessError as e:
-            log.info(f'Flatpak remote add {e.stderr.strip()}') #url always fails to resolve and throws an error when booting (doesn't matter). just print all errors, if its an error that matters it will affect the following cmds
-        
-        log.info('Checking for JamesDSP installation...')
-        try:
-            flatpakListRes = flatpak_CMD(['list', '--user', '--app', '--columns=application,version'])
+            flatpak_list = flatpak_CMD(['list', '--user', '--app', '--columns=application,version'])
             installed_version = ''
 
-            for line in flatpakListRes.stdout.split('\n'):
-                if line.startswith(APPLICATION_ID):
-                    installed_version = line.split()[1]
+            for line in flatpak_list.stdout.splitlines():
+                fields = line.split()
+                if fields and fields[0] == APPLICATION_ID:
+                    installed_version = fields[1] if len(fields) > 1 else ''
+                    break
 
-            if installed_version != '':
-                log.info(f'JamesDSP version {installed_version} is installed')
-                
-                if compare_versions(installed_version, JDSP_MIN_VER) >= 0: return True
-                else: log.info(f'Minimum version is {JDSP_MIN_VER}')
-            
-            else:
-                log.info('No JamesDSP installation was found')
-                log.info('Installing JamesDSP flatpak...')
-                installRes = flatpak_CMD(['--user', '-y', 'install', 'flathub', APPLICATION_ID])
-                log.info(installRes.stdout)
-            
-            log.info(f'Updating JamesDSP..')
-            updateRes = flatpak_CMD(['--user', '-y', 'update', APPLICATION_ID])
-            log.info(updateRes.stdout)
-            log.info(f'JamesDSP updated')
+            if not installed_version:
+                log.warning('JamesDSP is not installed. Skipping online installation.')
+                return False
+
+            log.info(f'JamesDSP version {installed_version} is installed')
+            if compare_versions(installed_version, JDSP_MIN_VER) < 0:
+                log.warning(
+                    f'JamesDSP {installed_version} is older than required {JDSP_MIN_VER}. '
+                    'Automatic online updates are disabled.'
+                )
+                return False
 
             return True
 
         except subprocess.CalledProcessError as e:
-            log.error(e.stderr)
+            log.error(f'Unable to check local JamesDSP installation: {e.stderr}')
             return False
-        
+
     def _eq_script_file_info(self, path):
         info = {'path': path, 'exists': os.path.isfile(path)}
         if not info['exists']:
