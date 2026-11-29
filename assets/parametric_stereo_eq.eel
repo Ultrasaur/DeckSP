@@ -2,19 +2,26 @@ desc: Parametric Stereo EQ - Prototype
 author: Ultrasaur / DeckSP
 
 left_freq:1000<20,20000,1>Left frequency (Hz)
-left_gain:0<-12,12,0.1>Left gain (dB)
+left_gain:0<-12,12,0.1>Left EQ gain (dB)
 left_q:0.707<0.1,10,0.01>Left Q factor
+left_level:0<-12,12,0.1>Left channel level (dB)
 right_freq:1000<20,20000,1>Right frequency (Hz)
-right_gain:0<-12,12,0.1>Right gain (dB)
+right_gain:0<-12,12,0.1>Right EQ gain (dB)
 right_q:0.707<0.1,10,0.01>Right Q factor
+right_level:0<-12,12,0.1>Right channel level (dB)
 
 @init
 left_freq = 1000;
 left_gain = 0;
 left_q = 0.707;
+left_level = 0;
 right_freq = 1000;
 right_gain = 0;
 right_q = 0.707;
+right_level = 0;
+
+left_level_linear = pow(10, left_level / 20);
+right_level_linear = pow(10, right_level / 20);
 
 // RBJ peaking EQ coefficients. Each channel has independent filter state.
 function Peak_Set(frequency gain_db q) (
@@ -54,7 +61,9 @@ right.Peak_Set(right_freq, right_gain, right_q);
 @slider
 left.Peak_Set(left_freq, left_gain, left_q);
 right.Peak_Set(right_freq, right_gain, right_q);
+left_level_linear = pow(10, left_level / 20);
+right_level_linear = pow(10, right_level / 20);
 
 @sample
-spl0 = left.Peak_Process(spl0);
-spl1 = right.Peak_Process(spl1);
+spl0 = left.Peak_Process(spl0) * left_level_linear;
+spl1 = right.Peak_Process(spl1) * right_level_linear;
