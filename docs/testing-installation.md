@@ -58,3 +58,18 @@ updater is for subsequent updates. It does not restart Decky automatically.
   `resources`, `assets`, `README.md`, and `LICENSE`.
 - The build workflow checks the expected ZIP paths and metadata, but it does
   not test installation or audio playback on physical Steam Deck hardware.
+
+
+## 4. Selecting the bundled parametric EQ in Gaming Mode
+
+DeckSP includes the experimental parametric stereo EQ script in its plugin
+assets. When DeckSP initializes the Steam user, it copies the script to
+JamesDSP's Liveprog directory as:
+
+`DeckSP_Parametric_Stereo_EQ.eel`
+
+In the Quick Access Menu, open DeckSP, find **EEL Effect Script**, open the
+script selector, and choose **DeckSP_Parametric_Stereo_EQ.eel**. Then enable
+Liveprog. There is no need to use Desktop Mode, a file manager, or a terminal
+to copy the script manually. The bundled file is refreshed when DeckSP
+initializes after a plugin update; other EEL scripts are not modified.
