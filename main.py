@@ -306,6 +306,18 @@ class Plugin:
         return {'profiles': profiles, 'active': active}
 
     # general-frontend-call
+    async def get_eq_profile_script(self, name):
+        try:
+            path = self._eq_profile_path(name)
+            if not os.path.isfile(path):
+                raise FileNotFoundError(f'EQ profile not found: {name}')
+            with open(path, 'r', encoding='utf-8') as source:
+                return {'name': name, 'script': source.read()}
+        except Exception as e:
+            log.exception(f'Unable to read EQ profile {name}: {e}')
+            return wrap_error(e)
+
+    # general-frontend-call
     async def select_eq_profile(self, name):
         try:
             return self._load_eq_profile(name)
