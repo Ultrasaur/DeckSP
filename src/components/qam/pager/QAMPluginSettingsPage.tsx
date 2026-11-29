@@ -34,17 +34,11 @@ export const QAMPluginSettingsPage: FC<{}> = ({ }) => {
             const destination = result.destination;
             const message = [
                 `Build: ${result.build_id}`,
-                `Status: ${result.status}`,
-                `Plugin folder: ${result.plugin_dir}`,
-                `Bundled script: ${source.exists ? 'present' : 'MISSING'}`,
-                `Installed script: ${destination.exists ? 'present' : 'MISSING'}`,
-                `Contents match: ${result.same_content ? 'yes' : 'no'}`,
-                source.sha256 ? `Source SHA-256: ${source.sha256.slice(0, 16)}...` : '',
-                destination.sha256 ? `Installed SHA-256: ${destination.sha256.slice(0, 16)}...` : '',
-                source.error ? `Source error: ${source.error}` : '',
-                destination.error ? `Installed error: ${destination.error}` : ''
-            ].filter(Boolean).join('\n');
-            toast('DeckSP EQ script diagnostics', message, 15000);
+                `Script files: ${result.status}`,
+                `JamesDSP file: ${result.liveprog_file || result.liveprog_file_error || 'not reported'}`,
+                `Liveprog enabled: ${result.liveprog_enable ?? result.liveprog_enable_error ?? 'not reported'}`
+            ].join('\\n');
+            toast('DeckSP EQ diagnostics', message, 10000);
         } catch (error: any) {
             toast('EQ diagnostics failed', error?.message ?? String(error), 10000);
         } finally {
