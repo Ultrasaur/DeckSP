@@ -39,7 +39,8 @@ export type PluginMethod =
     PluginSetEELParamMethod |
     PluginResetEELParamsMethod |
     PluginGetVdcDbSelectionsMethod |
-    PluginSetVdcDbSelectionMethod;
+    PluginSetVdcDbSelectionMethod |
+    PluginUpdateTestingBuildMethod;
 
 export type PluginMethodArgs<Method extends PluginMethod> =
     Method extends PluginInitUserMethod ? [userId: string, accountName: string, personaName: string] :
