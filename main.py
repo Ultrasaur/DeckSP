@@ -186,9 +186,13 @@ class Plugin:
         liveprog_enable_error = JdspProxy.has_error(liveprog_enable_result)
         liveprog_file = None if liveprog_file_error else (JdspProxy.unwrap(liveprog_file_result) or '').strip()
         liveprog_enable = None if liveprog_enable_error else (JdspProxy.unwrap(liveprog_enable_result) or '').strip()
-        destination = liveprog_file or os.path.join(
+        expected_destination = os.path.join(
             self._liveprog_dir(),
             'DeckSP_Default_EQ.eel' if active_profile == 'Default' else active_profile + '.eel'
+        )
+        destination = liveprog_file or expected_destination
+        active_path_matches = bool(
+            liveprog_file and os.path.realpath(liveprog_file) == os.path.realpath(expected_destination)
         )
 
         source_info = self._eq_script_file_info(source)
@@ -202,7 +206,9 @@ class Plugin:
             status = 'bundled_script_missing'
         elif not destination_info.get('exists'):
             status = 'installed_script_missing'
-        elif same_content:
+        elif active_path_matches:
+            # EELParser rewrites exposed slider values in the Liveprog copy, so byte hashes
+            # can legitimately differ from the saved profile after a preamp adjustment.
             status = 'ok'
         else:
             status = 'content_mismatch'
