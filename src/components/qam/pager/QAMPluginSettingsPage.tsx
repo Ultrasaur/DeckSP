@@ -30,15 +30,9 @@ export const QAMPluginSettingsPage: FC<{}> = ({ }) => {
         setIsCheckingEqScript(true);
         try {
             const result = await Backend.getEqScriptDiagnostics();
-            const message = [
-                `Version: ${result.build_id}`,
-                `Files: ${result.status}`,
-                `EQ file: ${result.liveprog_file ? result.liveprog_file.split('/').pop() : (result.liveprog_file_error || 'unknown')}`,
-                `EQ enabled: ${result.liveprog_enable ?? result.liveprog_enable_error ?? 'unknown'}`
-            ].join('\n');
             toast(`EQ check v${result.build_id}`, `Files: ${result.status}; EQ: ${result.liveprog_enable === 'true' ? 'ON' : result.liveprog_enable ?? 'unknown'}`, 8000);
         } catch (error: any) {
-            toast('EQ diagnostics failed', error?.message ?? String(error), 10000);
+            toast('EQ check failed', 'See DeckSP log.', 8000);
         } finally {
             setIsCheckingEqScript(false);
         }
