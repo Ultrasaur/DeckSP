@@ -24,6 +24,33 @@ right_level = 0;
 lx1 = lx2 = ly1 = ly2 = 0;
 rx1 = rx2 = ry1 = ry2 = 0;
 
+// Initialize coefficients immediately, before the first audio sample.
+lf = min(max(left_freq, 20), srate * 0.49);
+lA = pow(10, left_gain / 40);
+lw = 2 * $PI * lf / srate;
+lc = cos(lw);
+la = sin(lw) / (2 * max(left_q, 0.1));
+lden = 1 + la / lA;
+lb0 = (1 + la * lA) / lden;
+lb1 = (-2 * lc) / lden;
+lb2 = (1 - la * lA) / lden;
+la1 = (-2 * lc) / lden;
+la2 = (1 - la / lA) / lden;
+llin = pow(10, left_level / 20);
+
+rf = min(max(right_freq, 20), srate * 0.49);
+rA = pow(10, right_gain / 40);
+rw = 2 * $PI * rf / srate;
+rc = cos(rw);
+ra = sin(rw) / (2 * max(right_q, 0.1));
+rden = 1 + ra / rA;
+rb0 = (1 + ra * rA) / rden;
+rb1 = (-2 * rc) / rden;
+rb2 = (1 - ra * rA) / rden;
+ra1 = (-2 * rc) / rden;
+ra2 = (1 - ra / rA) / rden;
+rlin = pow(10, right_level / 20);
+
 @slider
 // Left-channel RBJ peaking filter.
 lf = min(max(left_freq, 20), srate * 0.49);
