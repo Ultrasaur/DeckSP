@@ -60,7 +60,7 @@ function parseProfileData(script: string): EQProfileData | undefined {
 function generateEELScript(profileName: string, data: EQProfileData): string {
     const lines: string[] = [
         '// DeckSP generated parametric stereo EQ',
-        `desc: ${profileName.replace(/[\\r\\n]/g, ' ')}`,
+        `desc: ${profileName.replace(/[\r\n]/g, ' ')}`,
         'author: DeckSP EQ Editor',
         `// DECKSP_EQ_DATA: ${JSON.stringify(data)}`,
         '',
@@ -268,7 +268,6 @@ export const QAMEQEditorPage: FC = () => {
         try {
             const result = await Backend.getEqProfileScript(profileName);
             const parsed = parseProfileData(result.script);
-            setScriptLoadedName(profileName);
             setProfileData(parsed ?? emptyProfileData());
             setEditable(parsed !== undefined);
             if (parsed === undefined) toast('Legacy EQ profile', 'This script has no filter metadata yet');
@@ -281,7 +280,6 @@ export const QAMEQEditorPage: FC = () => {
         }
     }, []);
 
-    const [scriptLoadedName, setScriptLoadedName] = useState('Default');
 
     useEffect(() => {
         refresh().then(result => load(result.active)).catch(error => toast('EQ profiles', String(error)));
@@ -337,7 +335,6 @@ export const QAMEQEditorPage: FC = () => {
             setSelected(targetName);
             setName(targetName);
             setProfileData(dataToSave);
-            setScriptLoadedName(targetName);
             setEditable(true);
             toast('EQ profile', 'Saved');
         } catch (error) {
