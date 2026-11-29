@@ -258,6 +258,16 @@ class Plugin:
                     shutil.copy2(seed_source, sony_destination)
                     log.info('Initialized writable Sony Inzone H6 Air user profile')
 
+            if os.path.isfile(sony_destination):
+                with open(sony_destination, 'r', encoding='utf-8') as profile_file:
+                    sony_contents = profile_file.read()
+                if 'DECKSP_EQ_DATA:' not in sony_contents and os.path.isfile(sony_source):
+                    with open(sony_source, 'r', encoding='utf-8') as bundled_file:
+                        metadata = next((line for line in bundled_file if line.startswith('// DECKSP_EQ_DATA:')), None)
+                    if metadata:
+                        with open(sony_destination, 'a', encoding='utf-8') as profile_file:
+                            profile_file.write('\\n' + metadata + '\\n')
+
             default_source = self._eq_profile_path('Default')
             default_liveprog = os.path.join(liveprog_dir, 'DeckSP_Default_EQ.eel')
             if os.path.isfile(default_source) and not os.path.exists(default_liveprog):
