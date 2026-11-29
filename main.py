@@ -23,7 +23,7 @@ from utils import SettingDef, compare_versions, flatpak_CMD, get_xauthority, wra
 import decky
 
 APPLICATION_ID = "me.timschneeberger.jdsp4linux"
-DECKSP_BUILD_ID = '1.1.5'
+DECKSP_BUILD_ID = '1.2.0'
 JDSP_LOG_DIR =  os.path.join(decky.DECKY_PLUGIN_LOG_DIR, 'jdsp')
 JDSP_LOG = os.path.join(JDSP_LOG_DIR, 'jdsp.log')
 JDSP_MIN_VER = '2.7.0'
