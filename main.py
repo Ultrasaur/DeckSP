@@ -156,6 +156,22 @@ class Plugin:
             log.error(e.stderr)
             return False
         
+    def _install_bundled_eel_script(self):
+        source = os.path.join(decky.DECKY_PLUGIN_DIR, 'assets', 'parametric_stereo_eq.eel')
+        liveprog_dir = os.path.expanduser('~/.var/app/me.timschneeberger.jdsp4linux/config/jamesdsp/liveprog')
+        destination = os.path.join(liveprog_dir, 'DeckSP_Parametric_Stereo_EQ.eel')
+
+        try:
+            if not os.path.isfile(source):
+                log.error(f'Bundled parametric EQ script was not found: {source}')
+                return
+
+            os.makedirs(liveprog_dir, exist_ok=True)
+            shutil.copyfile(source, destination)
+            log.info(f'Installed bundled parametric EQ script: {destination}')
+        except Exception as e:
+            log.error(f'Unable to install bundled parametric EQ script: {e}')
+
     def _clean_eel_cache(self):
         deleted = False
         for path in list(OnDisk.user.eel_cache.settings.keys()):
@@ -282,6 +298,7 @@ class Plugin:
         OnDisk.shared.user_map.setSetting(userId, [accountName, personaName])
         self._init_defaults()
         self._clean_eel_cache()
+        self._install_bundled_eel_script()
         self.vdc_handler = VdcDbHandler(os.path.join(decky.DECKY_PLUGIN_DIR, 'resources', 'DDCData.json'))
         log.info(f'User {accountName} ({userId}) logged in')
         return OnDisk.user.settings.settings
