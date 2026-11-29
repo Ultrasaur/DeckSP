@@ -1,0 +1,88 @@
+// DeckSP parametric stereo EQ. Eight controls: four per channel.
+desc: DeckSP Parametric Stereo EQ (8 controls)
+author: Ultrasaur / DeckSP
+// DECKSP_EQ_DATA: {"preamp":0,"left_offset":0,"filters":[]}
+
+preamp:0<-12,12,0.1>Global preamp (dB)
+left_offset:0<-12,12,0.1>Additional left preamp (dB)
+
+left_freq:1000<20,20000,1>Left frequency (Hz)
+left_gain:0<-12,12,0.1>Left EQ gain (dB)
+left_q:0.707<0.1,10,0.01>Left Q factor
+left_level:0<-12,12,0.1>Left channel level (dB)
+right_freq:1000<20,20000,1>Right frequency (Hz)
+right_gain:0<-12,12,0.1>Right EQ gain (dB)
+right_q:0.707<0.1,10,0.01>Right Q factor
+right_level:0<-12,12,0.1>Right channel level (dB)
+
+@init
+preamp = 0;
+left_offset = 0;
+left_freq = 1000;
+left_gain = 0;
+left_q = 0.707;
+left_level = 0;
+right_freq = 1000;
+right_gain = 0;
+right_q = 0.707;
+right_level = 0;
+
+lx1 = 0;
+lx2 = 0;
+ly1 = 0;
+ly2 = 0;
+rx1 = 0;
+rx2 = 0;
+ry1 = 0;
+ry2 = 0;
+
+// Left peaking biquad coefficients.
+lf = left_freq;
+lf < 20 ? lf = 20;
+lf > srate * 0.49 ? lf = srate * 0.49;
+lq = left_q;
+lq < 0.1 ? lq = 0.1;
+lA = 10 ^ (left_gain / 40);
+lw = 2 * $pi * lf / srate;
+lc = cos(lw);
+la = sin(lw) / (2 * lq);
+lden = 1 + la / lA;
+lb0 = (1 + la * lA) / lden;
+lb1 = (-2 * lc) / lden;
+lb2 = (1 - la * lA) / lden;
+la1 = (-2 * lc) / lden;
+la2 = (1 - la / lA) / lden;
+llin = 10 ^ ((preamp + left_offset + left_level) / 20);
+
+// Right peaking biquad coefficients.
+rf = right_freq;
+rf < 20 ? rf = 20;
+rf > srate * 0.49 ? rf = srate * 0.49;
+rq = right_q;
+rq < 0.1 ? rq = 0.1;
+rA = 10 ^ (right_gain / 40);
+rw = 2 * $pi * rf / srate;
+rc = cos(rw);
+ra = sin(rw) / (2 * rq);
+rden = 1 + ra / rA;
+rb0 = (1 + ra * rA) / rden;
+rb1 = (-2 * rc) / rden;
+rb2 = (1 - ra * rA) / rden;
+ra1 = (-2 * rc) / rden;
+ra2 = (1 - ra / rA) / rden;
+rlin = 10 ^ ((preamp + right_level) / 20);
+
+@sample
+lo = lb0 * spl0 + lb1 * lx1 + lb2 * lx2 - la1 * ly1 - la2 * ly2;
+lx2 = lx1;
+lx1 = spl0;
+ly2 = ly1;
+ly1 = lo;
+spl0 = lo * llin;
+
+ro = rb0 * spl1 + rb1 * rx1 + rb2 * rx2 - ra1 * ry1 - ra2 * ry2;
+rx2 = rx1;
+rx1 = spl1;
+ry2 = ry1;
+ry1 = ro;
+spl1 = ro * rlin;

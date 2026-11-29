@@ -1,0 +1,69 @@
+// Managed by DeckSP. This file is refreshed when DeckSP initializes a user.\ndesc: Parametric Stereo EQ - Prototype
+author: Ultrasaur / DeckSP
+
+left_freq:1000<20,20000,1>Left frequency (Hz)
+left_gain:0<-12,12,0.1>Left EQ gain (dB)
+left_q:0.707<0.1,10,0.01>Left Q factor
+left_level:0<-12,12,0.1>Left channel level (dB)
+right_freq:1000<20,20000,1>Right frequency (Hz)
+right_gain:0<-12,12,0.1>Right EQ gain (dB)
+right_q:0.707<0.1,10,0.01>Right Q factor
+right_level:0<-12,12,0.1>Right channel level (dB)
+
+@init
+left_freq = 1000;
+left_gain = 0;
+left_q = 0.707;
+left_level = 0;
+right_freq = 1000;
+right_gain = 0;
+right_q = 0.707;
+right_level = 0;
+
+left_level_linear = pow(10, left_level / 20);
+right_level_linear = pow(10, right_level / 20);
+
+// RBJ peaking EQ coefficients. Each channel has independent filter state.
+function Peak_Set(frequency gain_db q) (
+    safe_freq = min(max(frequency, 20), srate * 0.49);
+    safe_q = max(q, 0.1);
+    A = pow(10, gain_db / 40);
+    w0 = 2 * $PI * safe_freq / srate;
+    cw = cos(w0);
+    sw = sin(w0);
+    alpha = sw / (2 * safe_q);
+
+    a0 = 1 + alpha / A;
+    this.b0 = (1 + alpha * A) / a0;
+    this.b1 = (-2 * cw) / a0;
+    this.b2 = (1 - alpha * A) / a0;
+    this.a1 = (-2 * cw) / a0;
+    this.a2 = (1 - alpha / A) / a0;
+);
+
+function Peak_Process(sample) (
+    output = this.b0 * sample
+        + this.b1 * this.x1
+        + this.b2 * this.x2
+        - this.a1 * this.y1
+        - this.a2 * this.y2;
+
+    this.x2 = this.x1;
+    this.x1 = sample;
+    this.y2 = this.y1;
+    this.y1 = output;
+    output;
+);
+
+left.Peak_Set(left_freq, left_gain, left_q);
+right.Peak_Set(right_freq, right_gain, right_q);
+
+@slider
+left.Peak_Set(left_freq, left_gain, left_q);
+right.Peak_Set(right_freq, right_gain, right_q);
+left_level_linear = pow(10, left_level / 20);
+right_level_linear = pow(10, right_level / 20);
+
+@sample
+spl0 = left.Peak_Process(spl0) * left_level_linear;
+spl1 = right.Peak_Process(spl1) * right_level_linear;

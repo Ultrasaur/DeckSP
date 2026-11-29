@@ -20,7 +20,14 @@ export type PluginGetEELParamsAndDescMethod = 'get_eel_params_and_desc';
 export type PluginSetEELParamMethod = 'set_eel_param';
 export type PluginResetEELParamsMethod = 'reset_eel_params';
 export type PluginGetVdcDbSelectionsMethod = 'get_vdc_db_selections';
+export type PluginUpdateTestingBuildMethod = 'update_testing_build';
+export type PluginGetEqScriptDiagnosticsMethod = 'get_eq_script_diagnostics';
 export type PluginSetVdcDbSelectionMethod = 'set_vdc_db_selection';
+export type PluginGetEqProfilesMethod = 'get_eq_profiles';
+export type PluginGetEqProfileScriptMethod = 'get_eq_profile_script';
+export type PluginSelectEqProfileMethod = 'select_eq_profile';
+export type PluginSaveEqProfileMethod = 'save_eq_profile';
+export type PluginDeleteEqProfileMethod = 'delete_eq_profile';
 
 
 export type PluginMethod =
@@ -38,11 +45,18 @@ export type PluginMethod =
     PluginSetEELParamMethod |
     PluginResetEELParamsMethod |
     PluginGetVdcDbSelectionsMethod |
-    PluginSetVdcDbSelectionMethod;
+    PluginSetVdcDbSelectionMethod |
+    PluginUpdateTestingBuildMethod |
+    PluginGetEqScriptDiagnosticsMethod |
+    PluginGetEqProfilesMethod |
+    PluginGetEqProfileScriptMethod |
+    PluginSelectEqProfileMethod |
+    PluginSaveEqProfileMethod |
+    PluginDeleteEqProfileMethod;
 
 export type PluginMethodArgs<Method extends PluginMethod> =
     Method extends PluginInitUserMethod ? [userId: string, accountName: string, personaName: string] :
-    Method extends PluginStartJDSPMethod | PluginKillJDSPMethod | PluginRelinkPW | PluginFlatpakRepairMethod | PluginResetEELParamsMethod | PluginGetStaticDataMethod | PluginGetVdcDbSelectionsMethod ? [] :
+    Method extends PluginStartJDSPMethod | PluginKillJDSPMethod | PluginRelinkPW | PluginFlatpakRepairMethod | PluginResetEELParamsMethod | PluginGetStaticDataMethod | PluginGetVdcDbSelectionsMethod | PluginUpdateTestingBuildMethod | PluginGetEqProfilesMethod ? [] :
     Method extends PluginSetSettingMethod ? [settings: Partial<PluginSettings>] :
     Method extends PluginSetAppWatchMethod ? [appId: string, watch: boolean] :
     Method extends PluginInitProfilesMethod ? [globalPreset: string, userId: string] :
@@ -50,6 +64,8 @@ export type PluginMethodArgs<Method extends PluginMethod> =
     Method extends PluginGetEELParamsAndDescMethod ? [path: string, profileId: string] :
     Method extends PluginSetEELParamMethod ? [paramName: string, value: number] :
     Method extends PluginSetVdcDbSelectionMethod ? [vdcId: string, presetName: string] :
+    Method extends PluginSelectEqProfileMethod | PluginDeleteEqProfileMethod | PluginGetEqProfileScriptMethod ? [name: string] :
+    Method extends PluginSaveEqProfileMethod ? [name: string, script: string] :
     never;
 
 export type PluginMethodResponse<Method extends PluginMethod> =
@@ -60,6 +76,13 @@ export type PluginMethodResponse<Method extends PluginMethod> =
     Method extends PluginInitProfilesMethod ? { manualPreset: string, allPresets: string, watchedGames: { [appId: string]: boolean }, manuallyApply: boolean } :
     Method extends PluginGetEELParamsAndDescMethod ? EELData :
     Method extends PluginGetVdcDbSelectionsMethod ? { [presetName: string]: string } :
+    Method extends PluginUpdateTestingBuildMethod ? { updated: boolean, version: string, restart_required: boolean } :
+    Method extends PluginGetEqScriptDiagnosticsMethod ? { build_id: string, plugin_dir: string, source: { path: string, exists: boolean, size?: number, modified?: string, sha256?: string, error?: string }, destination: { path: string, exists: boolean, size?: number, modified?: string, sha256?: string, error?: string }, same_content: boolean, status: string, liveprog_file: string | null, liveprog_enable: string | null, liveprog_file_error: string | null, liveprog_enable_error: string | null } :
+    Method extends PluginGetEqProfilesMethod ? { profiles: { name: string, built_in: boolean }[], active: string } :
+    Method extends PluginGetEqProfileScriptMethod ? { name: string, script: string } :
+    Method extends PluginSelectEqProfileMethod ? { name: string, path: string } :
+    Method extends PluginSaveEqProfileMethod ? { name: string, saved: boolean } :
+    Method extends PluginDeleteEqProfileMethod ? { name: string, deleted: boolean, active: boolean } :
     never;
 
 interface PluginMethodError {
@@ -182,6 +205,12 @@ export class Backend {
     }
     static async resetEELParams() {
         return await this.callPlugin('reset_eel_params');
+    }
+    static async updateTestingBuild() {
+        return await this.callPlugin('update_testing_build');
+    }
+    static async getEqProfiles() {\n        return await this.callPlugin('get_eq_profiles');\n    }\n    static async getEqProfileScript(name: string) {\n        return await this.callPlugin('get_eq_profile_script', name);\n    }\n    static async selectEqProfile(name: string) {\n        return await this.callPlugin('select_eq_profile', name);\n    }\n    static async saveEqProfile(name: string, script: string) {\n        return await this.callPlugin('save_eq_profile', name, script);\n    }\n    static async deleteEqProfile(name: string) {\n        return await this.callPlugin('delete_eq_profile', name);\n    }\n    static async getEqScriptDiagnostics() {
+        return await this.callPlugin('get_eq_script_diagnostics');
     }
     static async getStaticData() {
         return await this.callPlugin('get_static_data');

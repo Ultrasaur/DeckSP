@@ -34,6 +34,10 @@ To install DeckSP, follow these steps:
 
 
 
+## Testing this fork on Steam Deck
+
+For installation and update instructions for the experimental `feature/parametric-stereo-eq` branch, see [docs/testing-installation.md](docs/testing-installation.md). The branch publishes a Decky-compatible testing ZIP at [GitHub Releases](https://github.com/Ultrasaur/DeckSP/releases/tag/testing) after a successful GitHub Actions build.
+
 ## Usage
 
 To use DeckSP, navigate to the plugin in Decky through the Quick Access Menu.

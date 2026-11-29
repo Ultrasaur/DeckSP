@@ -73,6 +73,9 @@ export type EELParameter<T extends EELParameterType> = {
     current_value: number;
 } & (T extends EELParameterType.LIST ? { options: string[] } : {});
 
+export type EQProfile = { name: string; built_in: boolean };
+export type EQProfilesData = { profiles: EQProfile[]; active: string };
+
 export type EELData = {
     description: string;
     parameters: EELParameter<EELParameterType>[]

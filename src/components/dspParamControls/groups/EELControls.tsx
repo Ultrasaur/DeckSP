@@ -126,11 +126,11 @@ export const EELParameterSlider: FC<EELParameterSliderProps> = ({ parameter, upd
     return (
         <ThrottledWaitSlider
             disabled={disable}
-            label={description}
+            label={`${description}: ${value.toFixed(1)}`}
             value={value}
             min={min}
             max={max}
-            showValue={true}
+            showValue={false}
             step={step}
             onChange={update}
             bottomSeparator='none'

@@ -1,8 +1,16 @@
 import asyncio
+import json
+import hashlib
 import os
 import re
 import subprocess
 import time
+import shutil
+import stat
+import tempfile
+import zipfile
+from pathlib import PurePosixPath
+from urllib.request import Request, urlopen
 from EelParser import EELParser
 from ddc import VdcDbHandler
 from extendedsettings import ExtendedSettings
@@ -15,6 +23,7 @@ from utils import SettingDef, compare_versions, flatpak_CMD, get_xauthority, wra
 import decky
 
 APPLICATION_ID = "me.timschneeberger.jdsp4linux"
+DECKSP_BUILD_ID = '1.2.0'
 JDSP_LOG_DIR =  os.path.join(decky.DECKY_PLUGIN_LOG_DIR, 'jdsp')
 JDSP_LOG = os.path.join(JDSP_LOG_DIR, 'jdsp.log')
 JDSP_MIN_VER = '2.7.0'
@@ -58,6 +67,7 @@ class OnDisk:
             dir = os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, f'{account_name}_{user_id}')
             if not os.path.exists(dir):
                 os.makedirs(dir)
+            self.directory = dir
             self.settings = ExtendedSettings(name="settings", settings_directory=dir)
             self.profiles = ExtendedSettings(name="profiles-data", settings_directory=dir)
             self.vdc_db_selections = ExtendedSettings(name='vdc-db-selections', settings_directory=dir)
@@ -112,43 +122,286 @@ class Plugin:
         OnDisk.user.profiles.setDefaults(ProfileSetting.defaults())    
         
     def _handle_jdsp_install(self):
+        """Check the local JamesDSP installation without accessing the network."""
+        log.info('Checking local JamesDSP installation...')
         try:
-            flatpak_CMD(['--user', 'remote-add', '--if-not-exists', 'flathub', 'https://dl.flathub.org/repo/flathub.flatpakrepo'])
-        except subprocess.CalledProcessError as e:
-            log.info(f'Flatpak remote add {e.stderr.strip()}') #url always fails to resolve and throws an error when booting (doesn't matter). just print all errors, if its an error that matters it will affect the following cmds
-        
-        log.info('Checking for JamesDSP installation...')
-        try:
-            flatpakListRes = flatpak_CMD(['list', '--user', '--app', '--columns=application,version'])
+            flatpak_list = flatpak_CMD(['list', '--user', '--app', '--columns=application,version'])
             installed_version = ''
 
-            for line in flatpakListRes.stdout.split('\n'):
-                if line.startswith(APPLICATION_ID):
-                    installed_version = line.split()[1]
+            for line in flatpak_list.stdout.splitlines():
+                fields = line.split()
+                if fields and fields[0] == APPLICATION_ID:
+                    installed_version = fields[1] if len(fields) > 1 else ''
+                    break
 
-            if installed_version != '':
-                log.info(f'JamesDSP version {installed_version} is installed')
-                
-                if compare_versions(installed_version, JDSP_MIN_VER) >= 0: return True
-                else: log.info(f'Minimum version is {JDSP_MIN_VER}')
-            
-            else:
-                log.info('No JamesDSP installation was found')
-                log.info('Installing JamesDSP flatpak...')
-                installRes = flatpak_CMD(['--user', '-y', 'install', 'flathub', APPLICATION_ID])
-                log.info(installRes.stdout)
-            
-            log.info(f'Updating JamesDSP..')
-            updateRes = flatpak_CMD(['--user', '-y', 'update', APPLICATION_ID])
-            log.info(updateRes.stdout)
-            log.info(f'JamesDSP updated')
+            if not installed_version:
+                log.warning('JamesDSP is not installed. Skipping online installation.')
+                return False
+
+            log.info(f'JamesDSP version {installed_version} is installed')
+            if compare_versions(installed_version, JDSP_MIN_VER) < 0:
+                log.warning(
+                    f'JamesDSP {installed_version} is older than required {JDSP_MIN_VER}. '
+                    'Automatic online updates are disabled.'
+                )
+                return False
 
             return True
 
         except subprocess.CalledProcessError as e:
-            log.error(e.stderr)
+            log.error(f'Unable to check local JamesDSP installation: {e.stderr}')
             return False
-        
+
+    def _eq_script_file_info(self, path):
+        info = {'path': path, 'exists': os.path.isfile(path)}
+        if not info['exists']:
+            return info
+        try:
+            stat_result = os.stat(path)
+            digest = hashlib.sha256()
+            with open(path, 'rb') as script_file:
+                for chunk in iter(lambda: script_file.read(1024 * 1024), b''):
+                    digest.update(chunk)
+            info.update({
+                'size': stat_result.st_size,
+                'modified': time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(stat_result.st_mtime)),
+                'sha256': digest.hexdigest()
+            })
+        except Exception as e:
+            info['error'] = str(e)
+        return info
+
+    # general-frontend-call
+    async def get_eq_script_diagnostics(self):
+        active_profile = OnDisk.user.settings.getSetting('activeEqProfile') or 'Default'
+        try:
+            source = self._eq_profile_path(active_profile)
+        except Exception:
+            active_profile = 'Default'
+            source = self._eq_profile_path('Default')
+
+        liveprog_file_result = self.jdsp.get('liveprog_file')
+        liveprog_enable_result = self.jdsp.get('liveprog_enable')
+        liveprog_file_error = JdspProxy.has_error(liveprog_file_result)
+        liveprog_enable_error = JdspProxy.has_error(liveprog_enable_result)
+        liveprog_file = None if liveprog_file_error else (JdspProxy.unwrap(liveprog_file_result) or '').strip()
+        liveprog_enable = None if liveprog_enable_error else (JdspProxy.unwrap(liveprog_enable_result) or '').strip()
+        expected_destination = os.path.join(
+            self._liveprog_dir(),
+            'DeckSP_Default_EQ.eel' if active_profile == 'Default' else active_profile + '.eel'
+        )
+        destination = liveprog_file or expected_destination
+        active_path_matches = bool(
+            liveprog_file and os.path.realpath(liveprog_file) == os.path.realpath(expected_destination)
+        )
+
+        source_info = self._eq_script_file_info(source)
+        destination_info = self._eq_script_file_info(destination)
+        same_content = (
+            source_info.get('exists') and destination_info.get('exists')
+            and source_info.get('sha256') is not None
+            and source_info.get('sha256') == destination_info.get('sha256')
+        )
+        if not source_info.get('exists'):
+            status = 'bundled_script_missing'
+        elif not destination_info.get('exists'):
+            status = 'installed_script_missing'
+        elif active_path_matches:
+            # EELParser rewrites exposed slider values in the Liveprog copy, so byte hashes
+            # can legitimately differ from the saved profile after a preamp adjustment.
+            status = 'ok'
+        else:
+            status = 'content_mismatch'
+        result = {
+            'build_id': DECKSP_BUILD_ID,
+            'active_profile': active_profile,
+            'plugin_dir': decky.DECKY_PLUGIN_DIR,
+            'source': source_info,
+            'destination': destination_info,
+            'same_content': bool(same_content),
+            'status': status,
+            'liveprog_file': liveprog_file,
+            'liveprog_enable': liveprog_enable,
+            'liveprog_file_error': JdspProxy.unwrap(liveprog_file_result) if liveprog_file_error else None,
+            'liveprog_enable_error': JdspProxy.unwrap(liveprog_enable_result) if liveprog_enable_error else None
+        }
+        log.info(f'EQ script diagnostics: {json.dumps(result, ensure_ascii=False)}')
+        return result
+
+    def _eq_profiles_dir(self):
+        return os.path.join(OnDisk.user.directory, 'eq-profiles')
+
+    def _liveprog_dir(self):
+        return os.path.expanduser('~/.var/app/me.timschneeberger.jdsp4linux/config/jamesdsp/liveprog')
+
+    def _safe_eq_profile_name(self, name):
+        name = str(name or '').strip()
+        if not name or name.lower() == 'default' or len(name) > 64:
+            raise ValueError('Invalid or reserved EQ profile name')
+        if name in ('.', '..') or any(ch in name for ch in '/\\\\'):
+            raise ValueError('EQ profile name contains invalid characters')
+        if any(ord(ch) < 32 for ch in name):
+            raise ValueError('EQ profile name contains control characters')
+        return name
+
+    def _eq_profile_path(self, name):
+        if name == 'Default':
+            return os.path.join(decky.DECKY_PLUGIN_DIR, 'assets', 'parametric_stereo_eq_8_controls.eel')
+        safe_name = self._safe_eq_profile_name(name)
+        directory = os.path.realpath(self._eq_profiles_dir())
+        path = os.path.realpath(os.path.join(directory, safe_name + '.eel'))
+        if os.path.dirname(path) != directory:
+            raise ValueError('Invalid EQ profile path')
+        return path
+
+    def _install_bundled_eel_script(self):
+        """Install the built-in Default and seed the writable Sony user profile once."""
+        try:
+            profile_dir = self._eq_profiles_dir()
+            liveprog_dir = self._liveprog_dir()
+            os.makedirs(profile_dir, exist_ok=True)
+            os.makedirs(liveprog_dir, exist_ok=True)
+
+            sony_destination = os.path.join(profile_dir, 'Sony Inzone H6 Air.eel')
+            legacy_sony = os.path.join(liveprog_dir, 'Sony Inzone H6 Air.eel')
+            sony_source = os.path.join(decky.DECKY_PLUGIN_DIR, 'assets', 'Sony Inzone H6 Air.eel')
+            deleted_profiles = OnDisk.user.settings.getSetting('deletedEqProfiles') or []
+            if not os.path.exists(sony_destination) and 'Sony Inzone H6 Air' not in deleted_profiles:
+                seed_source = legacy_sony if os.path.isfile(legacy_sony) else sony_source
+                if os.path.isfile(seed_source):
+                    shutil.copy2(seed_source, sony_destination)
+                    log.info('Initialized writable Sony Inzone H6 Air user profile')
+
+            if os.path.isfile(sony_destination):
+                with open(sony_destination, 'r', encoding='utf-8') as profile_file:
+                    sony_contents = profile_file.read()
+                if 'DECKSP_EQ_DATA:' not in sony_contents and os.path.isfile(sony_source):
+                    with open(sony_source, 'r', encoding='utf-8') as bundled_file:
+                        metadata = next((line for line in bundled_file if line.startswith('// DECKSP_EQ_DATA:')), None)
+                    if metadata:
+                        with open(sony_destination, 'a', encoding='utf-8') as profile_file:
+                            profile_file.write('\n' + metadata + '\n')
+
+            default_source = self._eq_profile_path('Default')
+            default_liveprog = os.path.join(liveprog_dir, 'DeckSP_Default_EQ.eel')
+            if os.path.isfile(default_source) and not os.path.exists(default_liveprog):
+                shutil.copy2(default_source, default_liveprog)
+            return os.path.isfile(default_source) and os.path.isfile(default_liveprog)
+        except Exception as e:
+            log.exception(f'Unable to initialize EQ profiles: {e}')
+            return False
+
+    def _copy_eq_profile_to_liveprog(self, name):
+        source = self._eq_profile_path(name)
+        if not os.path.isfile(source):
+            raise FileNotFoundError(f'EQ profile not found: {name}')
+        liveprog_dir = self._liveprog_dir()
+        os.makedirs(liveprog_dir, exist_ok=True)
+        destination_name = 'DeckSP_Default_EQ.eel' if name == 'Default' else self._safe_eq_profile_name(name) + '.eel'
+        destination = os.path.join(liveprog_dir, destination_name)
+        temporary = destination + '.decksp-update'
+        shutil.copy2(source, temporary)
+        os.replace(temporary, destination)
+        return destination
+
+    def _load_eq_profile(self, name):
+        path = self._copy_eq_profile_to_liveprog(name)
+        result = self.jdsp.set_and_commit('liveprog_file', '')
+        if JdspProxy.has_error(result):
+            raise RuntimeError(f'Could not clear previous EQ script: {JdspProxy.unwrap(result)}')
+        result = self.jdsp.set_and_commit('liveprog_file', path)
+        if JdspProxy.has_error(result):
+            raise RuntimeError(f'JamesDSP rejected EQ script: {JdspProxy.unwrap(result)}')
+        OnDisk.user.settings.setSetting('activeEqProfile', name)
+        return {'name': name, 'path': path}
+
+    # general-frontend-call
+    async def get_eq_profiles(self):
+        profile_dir = self._eq_profiles_dir()
+        os.makedirs(profile_dir, exist_ok=True)
+        profiles = [{'name': 'Default', 'built_in': True}]
+        for filename in sorted(os.listdir(profile_dir), key=str.casefold):
+            if filename.lower().endswith('.eel'):
+                name = filename[:-4]
+                if name and name.lower() != 'default' and os.path.isfile(os.path.join(profile_dir, filename)):
+                    profiles.append({'name': name, 'built_in': False})
+        active = OnDisk.user.settings.getSetting('activeEqProfile') or 'Default'
+        if not any(item['name'] == active for item in profiles):
+            active = 'Default'
+        return {'profiles': profiles, 'active': active}
+
+    # general-frontend-call
+    async def get_eq_profile_script(self, name):
+        try:
+            path = self._eq_profile_path(name)
+            if not os.path.isfile(path):
+                raise FileNotFoundError(f'EQ profile not found: {name}')
+            with open(path, 'r', encoding='utf-8') as source:
+                return {'name': name, 'script': source.read()}
+        except Exception as e:
+            log.exception(f'Unable to read EQ profile {name}: {e}')
+            return wrap_error(e)
+
+    # general-frontend-call
+    async def select_eq_profile(self, name):
+        try:
+            return self._load_eq_profile(name)
+        except Exception as e:
+            log.exception(f'Unable to select EQ profile {name}: {e}')
+            return wrap_error(e)
+
+    # general-frontend-call
+    async def save_eq_profile(self, name, script):
+        try:
+            name = self._safe_eq_profile_name(name)
+            if not isinstance(script, str) or len(script.encode('utf-8')) > 262144:
+                raise ValueError('EQ script is invalid or too large')
+            if '@init' not in script or '@sample' not in script:
+                raise ValueError('EQ script must contain @init and @sample sections')
+            profile_dir = self._eq_profiles_dir()
+            os.makedirs(profile_dir, exist_ok=True)
+            destination = self._eq_profile_path(name)
+            temporary = destination + '.decksp-save'
+            with open(temporary, 'w', encoding='utf-8') as output:
+                output.write(script)
+            os.replace(temporary, destination)
+            deleted_profiles = OnDisk.user.settings.getSetting('deletedEqProfiles') or []
+            if name in deleted_profiles:
+                deleted_profiles.remove(name)
+                OnDisk.user.settings.setSetting('deletedEqProfiles', deleted_profiles)
+            active = OnDisk.user.settings.getSetting('activeEqProfile') or 'Default'
+            if active == name:
+                self._load_eq_profile(name)
+            return {'name': name, 'saved': True}
+        except Exception as e:
+            log.exception(f'Unable to save EQ profile {name}: {e}')
+            return wrap_error(e)
+
+    # general-frontend-call
+    async def delete_eq_profile(self, name):
+        try:
+            name = self._safe_eq_profile_name(name)
+            active = OnDisk.user.settings.getSetting('activeEqProfile') or 'Default'
+            if active == name:
+                self._load_eq_profile('Default')
+            path = self._eq_profile_path(name)
+            if not os.path.isfile(path):
+                raise FileNotFoundError(f'EQ profile not found: {name}')
+            os.remove(path)
+            deleted_profiles = OnDisk.user.settings.getSetting('deletedEqProfiles') or []
+            if name not in deleted_profiles:
+                deleted_profiles.append(name)
+                OnDisk.user.settings.setSetting('deletedEqProfiles', deleted_profiles)
+            liveprog_copy = os.path.join(self._liveprog_dir(), name + '.eel')
+            if os.path.isfile(liveprog_copy):
+                os.remove(liveprog_copy)
+            OnDisk.user.eel_cache.removeSetting(liveprog_copy)
+            OnDisk.user.eel_cache.commit()
+            return {'name': name, 'deleted': True, 'active': active == name}
+        except Exception as e:
+            log.exception(f'Unable to delete EQ profile {name}: {e}')
+            return wrap_error(e)
+
     def _clean_eel_cache(self):
         deleted = False
         for path in list(OnDisk.user.eel_cache.settings.keys()):
@@ -159,8 +412,18 @@ class Plugin:
 
     def _update_eel_cache_and_reload_jdsp(self):
         OnDisk.user.eel_cache.setSetting(self.eel_parser.path, self.eel_parser.cache)
-        self.jdsp.set_and_commit('liveprog_file', "")
-        self.jdsp.set_and_commit('liveprog_file', self.eel_parser.path)
+        clear_result = self.jdsp.set_and_commit('liveprog_file', "")
+        if JdspProxy.has_error(clear_result):
+            raise RuntimeError(f"JamesDSP could not clear the previous Liveprog script: {JdspProxy.unwrap(clear_result)}")
+        set_result = self.jdsp.set_and_commit('liveprog_file', self.eel_parser.path)
+        if JdspProxy.has_error(set_result):
+            raise RuntimeError(f"JamesDSP rejected the Liveprog script path: {JdspProxy.unwrap(set_result)}")
+        verify_result = self.jdsp.get('liveprog_file')
+        if JdspProxy.has_error(verify_result):
+            raise RuntimeError(f"Could not verify the active Liveprog script: {JdspProxy.unwrap(verify_result)}")
+        active_path = (JdspProxy.unwrap(verify_result) or '').strip()
+        if active_path != self.eel_parser.path:
+            raise RuntimeError(f"JamesDSP reports a different Liveprog script: {active_path or '(empty)'}")
 
     def _get_jdsp_all_and_apply_vdc_from_db(self, preset_name):
         vdc_path = self.jdsp.get('ddc_file').get('jdsp_result', '').strip()
@@ -274,7 +537,27 @@ class Plugin:
         OnDisk.init_user(userId, accountName)
         OnDisk.shared.user_map.setSetting(userId, [accountName, personaName])
         self._init_defaults()
+        previous_script = ''
+        if self.jdsp_install_state:
+            previous_result = self.jdsp.get('liveprog_file')
+            if not JdspProxy.has_error(previous_result):
+                previous_script = (JdspProxy.unwrap(previous_result) or '').strip()
         self._clean_eel_cache()
+        self._install_bundled_eel_script()
+
+        active_profile = OnDisk.user.settings.getSetting('activeEqProfile')
+        if not active_profile:
+            previous_name = os.path.basename(previous_script)
+            active_profile = 'Sony Inzone H6 Air' if previous_name == 'Sony Inzone H6 Air.eel' else 'Default'
+            OnDisk.user.settings.setSetting('activeEqProfile', active_profile)
+        if active_profile != 'Default' and not os.path.isfile(self._eq_profile_path(active_profile)):
+            active_profile = 'Default'
+            OnDisk.user.settings.setSetting('activeEqProfile', active_profile)
+        if self.jdsp_install_state:
+            try:
+                self._load_eq_profile(active_profile)
+            except Exception as e:
+                log.exception(f'Unable to restore active EQ profile {active_profile}: {e}')
         self.vdc_handler = VdcDbHandler(os.path.join(decky.DECKY_PLUGIN_DIR, 'resources', 'DDCData.json'))
         log.info(f'User {accountName} ({userId}) logged in')
         return OnDisk.user.settings.settings
@@ -353,6 +636,213 @@ class Plugin:
     async def get_vdc_db_selections(self):
         return OnDisk.user.vdc_db_selections.settings
         
+
+    # general-frontend-call
+    async def update_testing_build(self):
+        """Download, validate and safely update writable plugin files in place."""
+        release_url = 'https://api.github.com/repos/Ultrasaur/DeckSP/releases/tags/testing'
+        max_archive_size = 50 * 1024 * 1024
+        stage = 'reading GitHub release information'
+
+        try:
+            request = Request(
+                release_url,
+                headers={
+                    'Accept': 'application/vnd.github+json',
+                    'X-GitHub-Api-Version': '2022-11-28',
+                    'User-Agent': 'DeckSP-testing-updater'
+                }
+            )
+            with urlopen(request, timeout=45) as response:
+                release_data = response.read(2 * 1024 * 1024 + 1)
+            if len(release_data) > 2 * 1024 * 1024:
+                raise RuntimeError('GitHub release metadata is unexpectedly large.')
+            release = json.loads(release_data.decode('utf-8'))
+
+            if release.get('tag_name') != 'testing' or not release.get('prerelease'):
+                raise RuntimeError('The testing release metadata is not valid.')
+            asset = next((item for item in release.get('assets', []) if item.get('name') == 'DeckSP.zip'), None)
+            if asset is None or not asset.get('browser_download_url'):
+                raise RuntimeError('DeckSP.zip was not found in the testing release.')
+            if asset.get('size', 0) > max_archive_size:
+                raise RuntimeError('The update archive is unexpectedly large.')
+
+            stage = 'downloading DeckSP.zip'
+            download_request = Request(
+                asset['browser_download_url'],
+                headers={'User-Agent': 'DeckSP-testing-updater', 'Accept': 'application/octet-stream'}
+            )
+            with urlopen(download_request, timeout=90) as response:
+                archive_data = response.read(max_archive_size + 1)
+            if not archive_data:
+                raise RuntimeError('GitHub returned an empty update archive.')
+            if len(archive_data) > max_archive_size:
+                raise RuntimeError('The downloaded update archive exceeds the size limit.')
+            if asset.get('size') and len(archive_data) != asset['size']:
+                raise RuntimeError(
+                    f"Downloaded archive size does not match GitHub metadata "
+                    f"({len(archive_data)} bytes received, {asset['size']} expected)."
+                )
+
+            plugin_dir = os.path.realpath(decky.DECKY_PLUGIN_DIR)
+            if not os.path.isdir(plugin_dir):
+                raise RuntimeError(f'Installed plugin directory does not exist: {plugin_dir}')
+
+            # Decky Loader intentionally keeps the plugin root and plugin.json
+            # owned by root while making the plugin's contents writable by deck.
+            # Therefore, do not create files beside or replace the plugin folder.
+            runtime_dir = os.path.realpath(decky.DECKY_PLUGIN_RUNTIME_DIR)
+            if not os.path.isdir(runtime_dir):
+                raise RuntimeError('DeckSP runtime directory does not exist.')
+            stage = 'preparing update in DeckSP runtime storage'
+            with tempfile.TemporaryDirectory(prefix='.DeckSP-update-', dir=runtime_dir) as temp_dir:
+                archive_path = os.path.join(temp_dir, 'DeckSP.zip')
+                staging_parent = os.path.join(temp_dir, 'staging')
+                staging_root = os.path.join(staging_parent, 'DeckSP')
+                backup_root = os.path.join(temp_dir, 'backup')
+                os.makedirs(staging_root)
+                os.makedirs(backup_root)
+                with open(archive_path, 'wb') as archive_file:
+                    archive_file.write(archive_data)
+
+                stage = 'validating the ZIP archive'
+                update_files = []
+                with zipfile.ZipFile(archive_path, 'r') as archive:
+                    seen_paths = set()
+                    for info in archive.infolist():
+                        member_path = PurePosixPath(info.filename)
+                        if (member_path.is_absolute() or '..' in member_path.parts
+                                or not member_path.parts or member_path.parts[0] != 'DeckSP'):
+                            raise RuntimeError(f'Unsafe path in update archive: {info.filename}')
+                        normalized = str(member_path)
+                        if normalized in seen_paths:
+                            raise RuntimeError(f'Duplicate path in update archive: {info.filename}')
+                        seen_paths.add(normalized)
+                        unix_mode = info.external_attr >> 16
+                        if stat.S_ISLNK(unix_mode):
+                            raise RuntimeError(f'Symbolic links are not allowed in update archive: {info.filename}')
+                        if not member_path.parts[1:]:
+                            continue
+                        relative_parts = member_path.parts[1:]
+                        destination = os.path.join(staging_root, *relative_parts)
+                        if info.is_dir():
+                            os.makedirs(destination, exist_ok=True)
+                            continue
+                        os.makedirs(os.path.dirname(destination), exist_ok=True)
+                        with archive.open(info, 'r') as source, open(destination, 'wb') as target:
+                            shutil.copyfileobj(source, target)
+                        # Decky deliberately owns plugin.json as root. It is
+                        # metadata for Decky itself and is not changed by updates.
+                        if relative_parts == ('plugin.json',):
+                            continue
+                        update_files.append((relative_parts, destination))
+
+                metadata_path = os.path.join(staging_root, 'plugin.json')
+                frontend_path = os.path.join(staging_root, 'dist', 'index.js')
+                backend_path = os.path.join(staging_root, 'main.py')
+                if not all(os.path.isfile(path) for path in (metadata_path, frontend_path, backend_path)):
+                    raise RuntimeError('The archive is missing required Decky plugin files.')
+                with open(metadata_path, 'r', encoding='utf-8') as metadata_file:
+                    metadata = json.load(metadata_file)
+                if metadata.get('name') != 'DeckSP':
+                    raise RuntimeError('The downloaded archive is not the DeckSP plugin.')
+
+                # Preflight every destination before changing any installed file.
+                # New files are allowed when their existing parent directory is writable.
+                stage = 'preparing update in DeckSP runtime storage'
+                backup_paths = []
+                for index, (relative_parts, source_path) in enumerate(update_files):
+                    destination = os.path.join(plugin_dir, *relative_parts)
+                    parent = os.path.dirname(destination)
+                    if (os.path.commonpath((plugin_dir, os.path.realpath(parent))) != plugin_dir
+                            or not os.path.isdir(parent)):
+                        raise RuntimeError(f'Update directory is missing or unsafe: {"/".join(relative_parts[:-1])}')
+                    if os.path.islink(destination):
+                        raise RuntimeError(f'Update target is a symbolic link: {"/".join(relative_parts)}')
+                    if os.path.exists(destination):
+                        if not os.path.isfile(destination):
+                            raise RuntimeError(f'Update target is not a regular file: {"/".join(relative_parts)}')
+                        if not os.access(destination, os.W_OK):
+                            raise PermissionError(f'Update target is not writable: {"/".join(relative_parts)}')
+                        backup_paths.append(os.path.join(backup_root, str(index)))
+                    else:
+                        if not os.access(parent, os.W_OK):
+                            raise PermissionError(f'Update directory is not writable: {"/".join(relative_parts[:-1])}')
+                        backup_paths.append(None)
+
+                # Back up existing files first. New files are removed on rollback.
+                # No root-owned directory or plugin metadata is replaced.
+                for (relative_parts, source_path), backup_path in zip(update_files, backup_paths):
+                    if backup_path is not None:
+                        shutil.copy2(os.path.join(plugin_dir, *relative_parts), backup_path)
+
+                stage = 'installing updated plugin files'
+                installed_count = 0
+                try:
+                    for relative_parts, source_path in update_files:
+                        destination = os.path.join(plugin_dir, *relative_parts)
+                        with open(source_path, 'rb') as source, open(destination, 'wb') as target:
+                            shutil.copyfileobj(source, target)
+                        installed_count += 1
+                except Exception:
+                    log.exception('DeckSP file update failed; restoring original files')
+                    for index in range(installed_count, -1, -1):
+                        if index >= len(update_files):
+                            continue
+                        relative_parts = update_files[index][0]
+                        destination = os.path.join(plugin_dir, *relative_parts)
+                        backup_path = backup_paths[index]
+                        try:
+                            if backup_path is None:
+                                if os.path.exists(destination):
+                                    os.remove(destination)
+                            else:
+                                with open(backup_path, 'rb') as source, open(destination, 'wb') as target:
+                                    shutil.copyfileobj(source, target)
+                        except Exception:
+                            log.exception(f'Failed to restore {"/".join(relative_parts)}')
+                    raise
+
+            # Keep the JamesDSP Liveprog copy in sync immediately after updating
+            # the bundled asset. init_user() repeats this check on the next startup.
+            eq_script_synced = self._install_bundled_eel_script()
+            log.info(
+                'DeckSP testing build installed. '
+                f'Bundled EQ script sync: {"success" if eq_script_synced else "failed"}. '
+                'Restart now to load the updated plugin.'
+            )
+            return {
+                'updated': True,
+                'version': DECKSP_BUILD_ID,
+                'eq_script_synced': eq_script_synced,
+                'restart_required': True
+            }
+        except Exception as e:
+            log.exception(f'DeckSP testing updater failed while {stage}')
+            stage_codes = {
+                'reading GitHub release information': ('UPD-001', 'release'),
+                'downloading DeckSP.zip': ('UPD-002', 'download'),
+                'validating the ZIP archive': ('UPD-003', 'archive'),
+                'preparing update in DeckSP runtime storage': ('UPD-007', 'prepare'),
+                'installing updated plugin files': ('UPD-004', 'install'),
+            }
+            code, label = stage_codes.get(stage, ('UPD-006', 'update'))
+            if isinstance(e, PermissionError):
+                reason = 'permission denied'
+            elif isinstance(e, FileNotFoundError):
+                reason = 'not found'
+            elif isinstance(e, FileExistsError):
+                reason = 'already exists'
+            elif isinstance(e, OSError) and getattr(e, 'errno', None) == 28:
+                reason = 'no space'
+            elif isinstance(e, OSError) and getattr(e, 'errno', None) == 30:
+                reason = 'read-only'
+            elif isinstance(e, zipfile.BadZipFile):
+                reason = 'bad ZIP'
+            else:
+                reason = type(e).__name__[:18]
+            return wrap_error(f'{code}|{label}|{reason}')
+
     # general-frontend-call
     async def get_static_data(self):
         return { 'vdcDb': self.vdc_handler.get_frontend_db(), 'userMap': OnDisk.shared.user_map.settings }
