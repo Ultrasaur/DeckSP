@@ -1,5 +1,6 @@
 import asyncio
 import json
+import hashlib
 import os
 import re
 import subprocess
@@ -22,6 +23,7 @@ from utils import SettingDef, compare_versions, flatpak_CMD, get_xauthority, wra
 import decky
 
 APPLICATION_ID = "me.timschneeberger.jdsp4linux"
+DECKSP_BUILD_ID = 'eq-diagnostics-v1-2026-11-29'
 JDSP_LOG_DIR =  os.path.join(decky.DECKY_PLUGIN_LOG_DIR, 'jdsp')
 JDSP_LOG = os.path.join(JDSP_LOG_DIR, 'jdsp.log')
 JDSP_MIN_VER = '2.7.0'
@@ -156,6 +158,58 @@ class Plugin:
             log.error(e.stderr)
             return False
         
+    def _eq_script_file_info(self, path):
+        info = {'path': path, 'exists': os.path.isfile(path)}
+        if not info['exists']:
+            return info
+        try:
+            stat_result = os.stat(path)
+            digest = hashlib.sha256()
+            with open(path, 'rb') as script_file:
+                for chunk in iter(lambda: script_file.read(1024 * 1024), b''):
+                    digest.update(chunk)
+            info.update({
+                'size': stat_result.st_size,
+                'modified': time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(stat_result.st_mtime)),
+                'sha256': digest.hexdigest()
+            })
+        except Exception as e:
+            info['error'] = str(e)
+        return info
+
+    # general-frontend-call
+    async def get_eq_script_diagnostics(self):
+        source = os.path.join(decky.DECKY_PLUGIN_DIR, 'assets', 'parametric_stereo_eq_8_controls.eel')
+        destination = os.path.join(
+            os.path.expanduser('~/.var/app/me.timschneeberger.jdsp4linux/config/jamesdsp/liveprog'),
+            'DeckSP_Parametric_Stereo_EQ_8_Controls.eel'
+        )
+        source_info = self._eq_script_file_info(source)
+        destination_info = self._eq_script_file_info(destination)
+        same_content = (
+            source_info.get('exists') and destination_info.get('exists')
+            and source_info.get('sha256') is not None
+            and source_info.get('sha256') == destination_info.get('sha256')
+        )
+        if not source_info.get('exists'):
+            status = 'bundled_script_missing'
+        elif not destination_info.get('exists'):
+            status = 'installed_script_missing'
+        elif same_content:
+            status = 'ok'
+        else:
+            status = 'content_mismatch'
+        result = {
+            'build_id': DECKSP_BUILD_ID,
+            'plugin_dir': decky.DECKY_PLUGIN_DIR,
+            'source': source_info,
+            'destination': destination_info,
+            'same_content': bool(same_content),
+            'status': status
+        }
+        log.info(f'EQ script diagnostics: {json.dumps(result, ensure_ascii=False)}')
+        return result
+
     def _install_bundled_eel_script(self):
         source = os.path.join(decky.DECKY_PLUGIN_DIR, 'assets', 'parametric_stereo_eq_8_controls.eel')
         liveprog_dir = os.path.expanduser('~/.var/app/me.timschneeberger.jdsp4linux/config/jamesdsp/liveprog')
