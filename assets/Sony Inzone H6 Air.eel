@@ -6,7 +6,7 @@ desc: Sony Inzone H6 Air
 author: Ultrasaur / DeckSP
 
 preamp:-0.9<-12,12,0.1>Global preamp (dB)
-left_offset:-0.3<-12,12,0.1>Additional left-channel preamp (dB)
+left_offset:-0.3<-12,12,0.1>Left offset (dB)
 
 @init
 preamp = -0.9;
