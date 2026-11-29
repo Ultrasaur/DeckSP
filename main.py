@@ -67,6 +67,7 @@ class OnDisk:
             dir = os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, f'{account_name}_{user_id}')
             if not os.path.exists(dir):
                 os.makedirs(dir)
+            self.directory = dir
             self.settings = ExtendedSettings(name="settings", settings_directory=dir)
             self.profiles = ExtendedSettings(name="profiles-data", settings_directory=dir)
             self.vdc_db_selections = ExtendedSettings(name='vdc-db-selections', settings_directory=dir)
@@ -214,7 +215,7 @@ class Plugin:
         return result
 
     def _eq_profiles_dir(self):
-        return os.path.join(OnDisk.user.settings.settings_directory, 'eq-profiles')
+        return os.path.join(OnDisk.user.directory, 'eq-profiles')
 
     def _liveprog_dir(self):
         return os.path.expanduser('~/.var/app/me.timschneeberger.jdsp4linux/config/jamesdsp/liveprog')
