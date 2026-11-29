@@ -7,8 +7,8 @@ It does not change the upstream DeckSP project or its `main` branch.
 
 Every push to `feature/parametric-stereo-eq` starts the GitHub Actions workflow
 **Build DeckSP testing release**. The workflow builds the frontend, assembles a
-Decky-compatible ZIP archive, and publishes or replaces the asset in the
-`testing` prerelease.
+Decky-compatible ZIP archive with a single top-level `DeckSP/` plugin folder,
+and publishes or replaces the asset in the `testing` prerelease.
 
 Stable download URL:
 
@@ -24,6 +24,7 @@ only after the workflow has completed successfully.
 3. Open the Decky developer section and choose **Install Plugin from URL**.
 4. Paste the download URL above and confirm.
 5. Wait for Decky to finish installing the plugin, then reopen the Quick Access Menu.
+6. If the plugin does not appear, restart Decky Loader from its settings menu.
 
 If an upstream DeckSP installation is already present, avoid installing a second
 copy over it. First decide whether to replace the existing plugin; back up any
@@ -41,8 +42,8 @@ silently replace plugin files or introduce a self-updater.
 ## Notes
 
 - The release is a prerelease intended for testing, not a stable public release.
-- The workflow packages `plugin.json`, `main.py`, `dist`, `py_modules`,
-  `defaults`, `resources`, and `assets`.
-- The build workflow verifies that the archive can be created and lists its
-  contents, but it does not test installation or audio playback on physical
-  Steam Deck hardware.
+- The archive contains one top-level `DeckSP/` directory with `plugin.json`,
+  `package.json`, `main.py`, `dist`, `py_modules`, `defaults`,
+  `resources`, `assets`, `README.md`, and `LICENSE`.
+- The build workflow checks the expected ZIP paths and metadata, but it does
+  not test installation or audio playback on physical Steam Deck hardware.
