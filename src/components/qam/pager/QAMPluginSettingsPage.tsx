@@ -35,7 +35,7 @@ export const QAMPluginSettingsPage: FC<{}> = ({ }) => {
                 `Script files: ${result.status}`,
                 `JamesDSP file: ${result.liveprog_file || result.liveprog_file_error || 'not reported'}`,
                 `Liveprog enabled: ${result.liveprog_enable ?? result.liveprog_enable_error ?? 'not reported'}`
-            ].join('\\n');
+            ].join('\n');
             toast('DeckSP EQ diagnostics', message, 10000);
         } catch (error: any) {
             toast('EQ diagnostics failed', error?.message ?? String(error), 10000);
