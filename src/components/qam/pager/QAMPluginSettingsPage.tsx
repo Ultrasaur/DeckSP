@@ -14,13 +14,32 @@ import { ReorderDspPagesButton } from '../../other/ReorderDspPages';
 import { useUpdateSetting } from '../../../hooks/useUpdateSetting';
 import { DisableProfileToastsToggle } from '../DisableProfileToastsToggle';
 import { PluginManager } from '../../../controllers/PluginManager';
+import { Backend } from '../../../controllers/Backend';
 import { observer } from 'mobx-react-lite';
 import { WaitToggle } from '../../waitable/WaitToggle';
-import { playUISound } from '../../../lib/utils';
+import { playUISound, toast } from '../../../lib/utils';
 import { TbCaretDownFilled } from "react-icons/tb";
 
 export const QAMPluginSettingsPage: FC<{}> = ({ }) => {
     const { data } = usePluginStateContext();
+    const [isUpdating, setIsUpdating] = useState(false);
+
+    const installTestingUpdate = async () => {
+        if (isUpdating) return;
+        setIsUpdating(true);
+        try {
+            const result = await Backend.updateTestingBuild();
+            if (result.updated) {
+                toast('DeckSP updater', `Testing build ${result.version} installed. Restart Steam Deck or Decky Loader to load the update.`, 10000);
+            } else {
+                toast('DeckSP updater', 'The update could not be installed.', 8000);
+            }
+        } catch (error: any) {
+            toast('DeckSP update failed', error?.message ?? String(error), 10000);
+        } finally {
+            setIsUpdating(false);
+        }
+    };
 
     return (
         <QAMPage dataProvider='plugin' className='main-page'>
@@ -38,6 +57,17 @@ export const QAMPluginSettingsPage: FC<{}> = ({ }) => {
                 </PanelSectionRow>
                 <PanelSectionRow>
                     <DisableProfileToastsToggle />
+                </PanelSectionRow>
+                <PanelSectionRow>
+                    <ButtonItem
+                        description={isUpdating
+                            ? 'Downloading and installing the latest testing build...'
+                            : 'Downloads and installs the latest build from this fork. Restart Steam Deck or Decky Loader afterwards.'}
+                        layout='below'
+                        onClick={installTestingUpdate}
+                    >
+                        {isUpdating ? 'Updating DeckSP...' : 'Install latest DeckSP testing update'}
+                    </ButtonItem>
                 </PanelSectionRow>
                 <PanelSectionRow>
                     <ButtonItem description='Try this if there is no audio' layout='below' onClick={() => PluginManager.restartPipeline()}>
