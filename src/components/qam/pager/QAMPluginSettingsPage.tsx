@@ -23,6 +23,34 @@ import { TbCaretDownFilled } from "react-icons/tb";
 export const QAMPluginSettingsPage: FC<{}> = ({ }) => {
     const { data } = usePluginStateContext();
     const [isUpdating, setIsUpdating] = useState(false);
+    const [isCheckingEqScript, setIsCheckingEqScript] = useState(false);
+
+    const checkEqScript = async () => {
+        if (isCheckingEqScript) return;
+        setIsCheckingEqScript(true);
+        try {
+            const result = await Backend.getEqScriptDiagnostics();
+            const source = result.source;
+            const destination = result.destination;
+            const message = [
+                `Build: ${result.build_id}`,
+                `Status: ${result.status}`,
+                `Plugin folder: ${result.plugin_dir}`,
+                `Bundled script: ${source.exists ? 'present' : 'MISSING'}`,
+                `Installed script: ${destination.exists ? 'present' : 'MISSING'}`,
+                `Contents match: ${result.same_content ? 'yes' : 'no'}`,
+                source.sha256 ? `Source SHA-256: ${source.sha256.slice(0, 16)}...` : '',
+                destination.sha256 ? `Installed SHA-256: ${destination.sha256.slice(0, 16)}...` : '',
+                source.error ? `Source error: ${source.error}` : '',
+                destination.error ? `Installed error: ${destination.error}` : ''
+            ].filter(Boolean).join('\\n');
+            toast('DeckSP EQ script diagnostics', message, 15000);
+        } catch (error: any) {
+            toast('EQ diagnostics failed', error?.message ?? String(error), 10000);
+        } finally {
+            setIsCheckingEqScript(false);
+        }
+    };
 
     const installTestingUpdate = async () => {
         if (isUpdating) return;
@@ -57,6 +85,23 @@ export const QAMPluginSettingsPage: FC<{}> = ({ }) => {
                 </PanelSectionRow>
                 <PanelSectionRow>
                     <DisableProfileToastsToggle />
+                </PanelSectionRow>
+                <PanelSectionRow>
+                    <Field
+                        label='Testing build: eq-diagnostics-v1-2026-11-29'
+                        description='Build marker for confirming which DeckSP testing build is running.'
+                    />
+                </PanelSectionRow>
+                <PanelSectionRow>
+                    <ButtonItem
+                        description={isCheckingEqScript
+                            ? 'Checking the bundled and installed EEL script...'
+                            : 'Checks the plugin folder, JamesDSP liveprog file and whether their contents match. Does not restart audio.'}
+                        layout='below'
+                        onClick={checkEqScript}
+                    >
+                        {isCheckingEqScript ? 'Checking EQ script...' : 'Check EQ script installation'}
+                    </ButtonItem>
                 </PanelSectionRow>
                 <PanelSectionRow>
                     <ButtonItem
