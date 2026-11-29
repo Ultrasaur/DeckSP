@@ -302,7 +302,6 @@ export const QAMEQEditorPage: FC = () => {
                 channel: 'L', type: 'peaking', frequency: 1000, gain: 0, q: 0.707
             }]
         }));
-        setEditable(true);
     };
 
     const removeFilter = (id: number) => {
@@ -330,8 +329,11 @@ export const QAMEQEditorPage: FC = () => {
         setBusy(true);
         try {
             await Backend.saveEqProfile(targetName, script);
+            const selectedResult = await Backend.selectEqProfile(targetName);
+            if (dspSettings) setDspSettings?.({ ...dspSettings, liveprog_file: selectedResult.path });
             triggerEelReload?.({});
-            await refresh();
+            const refreshed = await refresh();
+            setActiveProfile(refreshed.active);
             setSelected(targetName);
             setName(targetName);
             setProfileData(dataToSave);
