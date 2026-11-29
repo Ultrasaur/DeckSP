@@ -35,7 +35,7 @@ const FILTER_TYPES: { label: string; data: FilterType }[] = [
 const CHANNELS = [{ label: 'Left', data: 'L' }, { label: 'Right', data: 'R' }];
 
 function parseProfileData(script: string): EQProfileData | undefined {
-    const match = script.match(/^\\/\\/ DECKSP_EQ_DATA: (.+)$/m);
+    const match = script.match(/^\/\/ DECKSP_EQ_DATA: (.+)$/m);
     if (!match) return undefined;
     try {
         const parsed = JSON.parse(match[1]);
