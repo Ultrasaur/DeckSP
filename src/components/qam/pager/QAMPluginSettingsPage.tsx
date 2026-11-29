@@ -36,7 +36,7 @@ export const QAMPluginSettingsPage: FC<{}> = () => {
         }
     };
 
-    const installTestingUpdate = async () => {
+    const installStableUpdate = async () => {
         if (isUpdating) return;
         setIsUpdating(true);
         try {
@@ -77,9 +77,9 @@ export const QAMPluginSettingsPage: FC<{}> = () => {
                 </PanelSectionRow>
                 <PanelSectionRow>
                     <ButtonItem
-                        description={isUpdating ? 'Installing update...' : 'Install testing update. Restart now.'}
+                        description={isUpdating ? 'Installing update...' : 'Install stable update. Restart now.'}
                         layout='below'
-                        onClick={installTestingUpdate}
+                        onClick={installStableUpdate}
                     >
                         {isUpdating ? 'Updating...' : 'Update DeckSP'}
                     </ButtonItem>
