@@ -176,7 +176,7 @@ class Plugin:
         source = os.path.join(decky.DECKY_PLUGIN_DIR, 'assets', 'parametric_stereo_eq_8_controls.eel')
         destination = os.path.join(
             os.path.expanduser('~/.var/app/me.timschneeberger.jdsp4linux/config/jamesdsp/liveprog'),
-            'DeckSP_Parametric_Stereo_EQ_8_Controls.eel'
+            'DeckSP_Default_EQ.eel'
         )
         source_info = self._eq_script_file_info(source)
         destination_info = self._eq_script_file_info(destination)
@@ -338,7 +338,7 @@ class Plugin:
             os.makedirs(profile_dir, exist_ok=True)
             destination = self._eq_profile_path(name)
             temporary = destination + '.decksp-save'
-            with open(temporary, 'w', encoding='utf-8', newline='\\n') as output:
+            with open(temporary, 'w', encoding='utf-8') as output:
                 output.write(script)
             os.replace(temporary, destination)
             deleted_profiles = OnDisk.user.settings.getSetting('deletedEqProfiles') or []
