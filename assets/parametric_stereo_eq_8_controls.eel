@@ -2,6 +2,9 @@
 desc: DeckSP Parametric Stereo EQ (8 controls)
 author: Ultrasaur / DeckSP
 
+preamp:0<-12,12,0.1>Global preamp (dB)
+left_offset:0<-12,12,0.1>Additional left preamp (dB)
+
 left_freq:1000<20,20000,1>Left frequency (Hz)
 left_gain:0<-12,12,0.1>Left EQ gain (dB)
 left_q:0.707<0.1,10,0.01>Left Q factor
@@ -12,6 +15,8 @@ right_q:0.707<0.1,10,0.01>Right Q factor
 right_level:0<-12,12,0.1>Right channel level (dB)
 
 @init
+preamp = 0;
+left_offset = 0;
 left_freq = 1000;
 left_gain = 0;
 left_q = 0.707;
@@ -46,7 +51,7 @@ lb1 = (-2 * lc) / lden;
 lb2 = (1 - la * lA) / lden;
 la1 = (-2 * lc) / lden;
 la2 = (1 - la / lA) / lden;
-llin = 10 ^ (left_level / 20);
+llin = 10 ^ ((preamp + left_offset + left_level) / 20);
 
 // Right peaking biquad coefficients.
 rf = right_freq;
@@ -64,7 +69,7 @@ rb1 = (-2 * rc) / rden;
 rb2 = (1 - ra * rA) / rden;
 ra1 = (-2 * rc) / rden;
 ra2 = (1 - ra / rA) / rden;
-rlin = 10 ^ (right_level / 20);
+rlin = 10 ^ ((preamp + right_level) / 20);
 
 @sample
 lo = lb0 * spl0 + lb1 * lx1 + lb2 * lx2 - la1 * ly1 - la2 * ly2;
