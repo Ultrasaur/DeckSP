@@ -1,0 +1,48 @@
+# Installing the DeckSP testing fork
+
+This guide installs the test build from the `feature/parametric-stereo-eq` branch.
+It does not change the upstream DeckSP project or its `main` branch.
+
+## 1. Build availability
+
+Every push to `feature/parametric-stereo-eq` starts the GitHub Actions workflow
+**Build DeckSP testing release**. The workflow builds the frontend, assembles a
+Decky-compatible ZIP archive, and publishes or replaces the asset in the
+`testing` prerelease.
+
+Stable download URL:
+
+`https://github.com/Ultrasaur/DeckSP/releases/download/testing/DeckSP.zip`
+
+The URL stays the same when the testing build is refreshed. A build is ready
+only after the workflow has completed successfully.
+
+## 2. Install on Steam Deck
+
+1. Make sure Decky Loader is installed and working.
+2. Open Decky's settings and enable Developer Mode if it is not already enabled.
+3. Open the Decky developer section and choose **Install Plugin from URL**.
+4. Paste the download URL above and confirm.
+5. Wait for Decky to finish installing the plugin, then reopen the Quick Access Menu.
+
+If an upstream DeckSP installation is already present, avoid installing a second
+copy over it. First decide whether to replace the existing plugin; back up any
+important profiles/settings before uninstalling it. The fork uses the same
+plugin identity as DeckSP.
+
+## 3. Update
+
+After a newer workflow run succeeds, install the same URL again through
+**Install Plugin from URL**. Decky downloads the newly published ZIP.
+
+This first iteration deliberately uses a manual update action. It does not
+silently replace plugin files or introduce a self-updater.
+
+## Notes
+
+- The release is a prerelease intended for testing, not a stable public release.
+- The workflow packages `plugin.json`, `main.py`, `dist`, `py_modules`,
+  `defaults`, `resources`, and `assets`.
+- The build workflow verifies that the archive can be created and lists its
+  contents, but it does not test installation or audio playback on physical
+  Steam Deck hardware.
