@@ -23,7 +23,7 @@ A gain of 0 dB makes the corresponding peaking band neutral. A channel level of 
 
 To check that Liveprog is actually processing both channels independently:
 
-1. Select `parametric_stereo_eq.eel` in DeckSP's **Liveprog** script selector and make sure Liveprog is enabled.
+1. Select `parametric_stereo_eq_8_controls.eel` in DeckSP's **Liveprog** script selector and make sure Liveprog is enabled.
 2. Set both `Left EQ gain` and `Right EQ gain` to 0 dB. This removes the frequency-selective EQ from the test.
 3. Set `Left channel level` to −7 dB and `Right channel level` to +7 dB.
 4. Play audio with content in both channels. The left channel should become substantially quieter while the right channel becomes louder. The difference between channel levels should be 14 dB.
@@ -35,9 +35,9 @@ If there is still no audible left/right difference, verify that the selected Liv
 
 ## Loading the prototype
 
-DeckSP automatically installs the bundled script as `DeckSP_Parametric_Stereo_EQ.eel` in JamesDSP's Liveprog directory when the plugin initializes your user. In the **EEL Effect Script** section, open the script selector and choose `DeckSP_Parametric_Stereo_EQ.eel`, then enable Liveprog. No manual file copying is required. The managed file is refreshed from the installed DeckSP build when DeckSP initializes; your other EEL scripts are left untouched. Do not disable or overwrite another DSP profile unless you have recorded its current settings.
+DeckSP automatically installs the bundled script as `DeckSP_Parametric_Stereo_EQ_8_Controls.eel` in JamesDSP's Liveprog directory when the plugin initializes your user. In the **EEL Effect Script** section, open the script selector and choose `DeckSP_Parametric_Stereo_EQ_8_Controls.eel`, then enable Liveprog. No manual file copying is required. The managed file is refreshed from the installed DeckSP build when DeckSP initializes; your other EEL scripts are left untouched. Do not disable or overwrite another DSP profile unless you have recorded its current settings.
 
-The script is an experimental prototype. It has not yet been validated on a physical Steam Deck, and changing EEL parameters may cause JamesDSP to reload the script. Do not treat the current version as a production-ready editor or as proof of click-free live updates.
+The eight-control script uses independent, explicitly separated left/right biquad state and coefficients. It is an experimental prototype. It has not yet been validated on a physical Steam Deck, and changing EEL parameters may cause JamesDSP to reload the script. Do not treat the current version as a production-ready editor or as proof of click-free live updates.
 
 ## Next implementation step
 
