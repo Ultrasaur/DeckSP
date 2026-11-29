@@ -43,7 +43,7 @@ export const QAMPluginSettingsPage: FC<{}> = ({ }) => {
                 destination.sha256 ? `Installed SHA-256: ${destination.sha256.slice(0, 16)}...` : '',
                 source.error ? `Source error: ${source.error}` : '',
                 destination.error ? `Installed error: ${destination.error}` : ''
-            ].filter(Boolean).join('\\n');
+            ].filter(Boolean).join('\n');
             toast('DeckSP EQ script diagnostics', message, 15000);
         } catch (error: any) {
             toast('EQ diagnostics failed', error?.message ?? String(error), 10000);
