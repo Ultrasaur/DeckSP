@@ -583,19 +583,33 @@ class Plugin:
                     raise RuntimeError('The downloaded archive is not the DeckSP plugin.')
 
                 # Preflight every destination before changing any installed file.
+                # New files are allowed when their existing parent directory is writable.
                 stage = 'preparing update in DeckSP runtime storage'
-                for relative_parts, source_path in update_files:
+                backup_paths = []
+                for index, (relative_parts, source_path) in enumerate(update_files):
                     destination = os.path.join(plugin_dir, *relative_parts)
-                    if not os.path.isfile(destination) or os.path.islink(destination):
-                        raise RuntimeError(f'Update target is missing or unsafe: {"/".join(relative_parts)}')
-                    if not os.access(destination, os.W_OK):
-                        raise PermissionError(f'Update target is not writable: {"/".join(relative_parts)}')
+                    parent = os.path.dirname(destination)
+                    if (os.path.commonpath((plugin_dir, os.path.realpath(parent))) != plugin_dir
+                            or not os.path.isdir(parent)):
+                        raise RuntimeError(f'Update directory is missing or unsafe: {"/".join(relative_parts[:-1])}')
+                    if os.path.islink(destination):
+                        raise RuntimeError(f'Update target is a symbolic link: {"/".join(relative_parts)}')
+                    if os.path.exists(destination):
+                        if not os.path.isfile(destination):
+                            raise RuntimeError(f'Update target is not a regular file: {"/".join(relative_parts)}')
+                        if not os.access(destination, os.W_OK):
+                            raise PermissionError(f'Update target is not writable: {"/".join(relative_parts)}')
+                        backup_paths.append(os.path.join(backup_root, str(index)))
+                    else:
+                        if not os.access(parent, os.W_OK):
+                            raise PermissionError(f'Update directory is not writable: {"/".join(relative_parts[:-1])}')
+                        backup_paths.append(None)
 
-                # Back up all existing files first. If a later write fails, restore
-                # every file already touched; no root-owned directory is replaced.
-                for index, (relative_parts, destination) in enumerate(update_files):
-                    backup_path = os.path.join(backup_root, str(index))
-                    shutil.copy2(os.path.join(plugin_dir, *relative_parts), backup_path)
+                # Back up existing files first. New files are removed on rollback.
+                # No root-owned directory or plugin metadata is replaced.
+                for (relative_parts, source_path), backup_path in zip(update_files, backup_paths):
+                    if backup_path is not None:
+                        shutil.copy2(os.path.join(plugin_dir, *relative_parts), backup_path)
 
                 stage = 'installing updated plugin files'
                 installed_count = 0
@@ -612,10 +626,14 @@ class Plugin:
                             continue
                         relative_parts = update_files[index][0]
                         destination = os.path.join(plugin_dir, *relative_parts)
-                        backup_path = os.path.join(backup_root, str(index))
+                        backup_path = backup_paths[index]
                         try:
-                            with open(backup_path, 'rb') as source, open(destination, 'wb') as target:
-                                shutil.copyfileobj(source, target)
+                            if backup_path is None:
+                                if os.path.exists(destination):
+                                    os.remove(destination)
+                            else:
+                                with open(backup_path, 'rb') as source, open(destination, 'wb') as target:
+                                    shutil.copyfileobj(source, target)
                         except Exception:
                             log.exception(f'Failed to restore {"/".join(relative_parts)}')
                     raise
