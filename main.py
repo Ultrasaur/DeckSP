@@ -299,7 +299,7 @@ class Plugin:
         for filename in sorted(os.listdir(profile_dir), key=str.casefold):
             if filename.lower().endswith('.eel'):
                 name = filename[:-4]
-                if name and name != 'Default' and os.path.isfile(os.path.join(profile_dir, filename)):
+                if name and name.lower() != 'default' and os.path.isfile(os.path.join(profile_dir, filename)):
                     profiles.append({'name': name, 'built_in': False})
         active = OnDisk.user.settings.getSetting('activeEqProfile') or 'Default'
         if not any(item['name'] == active for item in profiles):
@@ -525,6 +525,9 @@ class Plugin:
         if not active_profile:
             previous_name = os.path.basename(previous_script)
             active_profile = 'Sony Inzone H6 Air' if previous_name == 'Sony Inzone H6 Air.eel' else 'Default'
+            OnDisk.user.settings.setSetting('activeEqProfile', active_profile)
+        if active_profile != 'Default' and not os.path.isfile(self._eq_profile_path(active_profile)):
+            active_profile = 'Default'
             OnDisk.user.settings.setSetting('activeEqProfile', active_profile)
         if self.jdsp_install_state:
             try:
