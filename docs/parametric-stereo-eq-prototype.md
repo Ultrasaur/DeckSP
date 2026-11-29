@@ -6,16 +6,32 @@ This is the first DSP prototype for the DeckSP parametric stereo EQ.
 
 - One peaking (Peak) biquad for the left channel.
 - One independent peaking (Peak) biquad for the right channel.
-- Independent frequency, gain and Q parameters for each channel.
+- Independent frequency, EQ gain and Q parameters for each channel.
+- Independent full-band channel level controls for left and right.
 - RBJ Audio EQ Cookbook peaking-filter coefficient calculation.
 - Separate filter delay state for each channel.
 
 Parameter ranges:
 - Frequency: 20–20,000 Hz (the script clamps the effective frequency below Nyquist).
-- Gain: −12 to +12 dB.
+- EQ gain: −12 to +12 dB.
 - Q: 0.1–10.
+- Channel level: −12 to +12 dB, applied to the entire corresponding channel after its peaking filter.
 
-A gain of 0 dB makes the corresponding band neutral.
+A gain of 0 dB makes the corresponding peaking band neutral. A channel level of 0 dB leaves that channel's overall level unchanged.
+
+## Testing left/right channel routing
+
+To check that Liveprog is actually processing both channels independently:
+
+1. Select `parametric_stereo_eq.eel` in DeckSP's **Liveprog** script selector and make sure Liveprog is enabled.
+2. Set both `Left EQ gain` and `Right EQ gain` to 0 dB. This removes the frequency-selective EQ from the test.
+3. Set `Left channel level` to −7 dB and `Right channel level` to +7 dB.
+4. Play audio with content in both channels. The left channel should become substantially quieter while the right channel becomes louder. The difference between channel levels should be 14 dB.
+5. Return both channel levels to 0 dB after the test.
+
+The channel-level controls are full-band controls, not EQ bands. They are deliberately separate from the peaking-filter gain so channel routing can be tested without depending on the selected EQ frequency or Q.
+
+If there is still no audible left/right difference, verify that the selected Liveprog script is this file and that Liveprog is enabled. If those are correct, the next diagnostic step is to inspect whether the EEL parameters are reaching the running DSP instance.
 
 ## Loading the prototype
 
@@ -25,4 +41,4 @@ The script is an experimental prototype. It has not yet been validated on a phys
 
 ## Next implementation step
 
-Validate script loading and audio output on Steam Deck, including channel isolation and coefficient stability. Then replace the six generic EEL sliders with a dedicated DeckSP editor and profile-backed dynamic filter configuration.
+Validate script loading and audio output on Steam Deck, including channel isolation and coefficient stability. Then replace the generic EEL sliders with a dedicated DeckSP editor and profile-backed dynamic filter configuration.
