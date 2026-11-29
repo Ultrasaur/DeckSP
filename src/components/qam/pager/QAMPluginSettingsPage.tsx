@@ -31,12 +31,12 @@ export const QAMPluginSettingsPage: FC<{}> = ({ }) => {
         try {
             const result = await Backend.getEqScriptDiagnostics();
             const message = [
-                `Build: ${result.build_id}`,
-                `Script files: ${result.status}`,
-                `JamesDSP file: ${result.liveprog_file || result.liveprog_file_error || 'not reported'}`,
-                `Liveprog enabled: ${result.liveprog_enable ?? result.liveprog_enable_error ?? 'not reported'}`
+                `Version: ${result.build_id}`,
+                `Files: ${result.status}`,
+                `EQ file: ${result.liveprog_file ? result.liveprog_file.split('/').pop() : (result.liveprog_file_error || 'unknown')}`,
+                `EQ enabled: ${result.liveprog_enable ?? result.liveprog_enable_error ?? 'unknown'}`
             ].join('\n');
-            toast('DeckSP EQ diagnostics', message, 10000);
+            toast(`EQ check v${result.build_id}`, `Files: ${result.status}; EQ: ${result.liveprog_enable === 'true' ? 'ON' : result.liveprog_enable ?? 'unknown'}`, 8000);
         } catch (error: any) {
             toast('EQ diagnostics failed', error?.message ?? String(error), 10000);
         } finally {
@@ -50,7 +50,7 @@ export const QAMPluginSettingsPage: FC<{}> = ({ }) => {
         try {
             const result = await Backend.updateTestingBuild();
             if (result.updated) {
-                toast('DeckSP updater', `Testing build ${result.version} installed. Restart Steam Deck or Decky Loader to load the update.`, 10000);
+                toast('DeckSP update', `v${result.version} installed. Restart now.`, 8000);
             } else {
                 toast('DeckSP updater', 'The update could not be installed.', 8000);
             }
@@ -85,35 +85,35 @@ export const QAMPluginSettingsPage: FC<{}> = ({ }) => {
                 </PanelSectionRow>
                 <PanelSectionRow>
                     <Field
-                        label='Testing build: eq-diagnostics-v1-2026-11-29'
-                        description='Build marker for confirming which DeckSP testing build is running.'
+                        label='Version: 1.1.4'
+                        description='Installed DeckSP version.'
                     />
                 </PanelSectionRow>
                 <PanelSectionRow>
                     <ButtonItem
                         description={isCheckingEqScript
-                            ? 'Checking the bundled and installed EEL script...'
-                            : 'Checks the plugin folder, JamesDSP liveprog file and whether their contents match. Does not restart audio.'}
+                            ? 'Checking EQ files...'
+                            : 'Check bundled EQ files and JamesDSP status.'}
                         layout='below'
                         onClick={checkEqScript}
                     >
-                        {isCheckingEqScript ? 'Checking EQ script...' : 'Check EQ script installation'}
+                        {isCheckingEqScript ? 'Checking...' : 'Check EQ install'}
                     </ButtonItem>
                 </PanelSectionRow>
                 <PanelSectionRow>
                     <ButtonItem
                         description={isUpdating
-                            ? 'Downloading and installing the latest testing build...'
-                            : 'Downloads and installs the latest build from this fork. Restart Steam Deck or Decky Loader afterwards.'}
+                            ? 'Installing update...'
+                            : 'Install latest testing version. Restart now.'}
                         layout='below'
                         onClick={installTestingUpdate}
                     >
-                        {isUpdating ? 'Updating DeckSP...' : 'Install latest DeckSP testing update'}
+                        {isUpdating ? 'Updating...' : 'Update DeckSP'}
                     </ButtonItem>
                 </PanelSectionRow>
                 <PanelSectionRow>
-                    <ButtonItem description='Try this if there is no audio' layout='below' onClick={() => PluginManager.restartPipeline()}>
-                        Restart Audio Pipeline
+                    <ButtonItem description='Fix missing audio' layout='below' onClick={() => PluginManager.restartPipeline()}>
+                        Restart audio
                     </ButtonItem>
                 </PanelSectionRow>
                 <AutoRestart />
@@ -185,7 +185,7 @@ export const AutoRestart: FC = observer(() => {
                 label={
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
                         <div>
-                            Auto Restart Pipeline
+                            Auto-restart pipeline
                         </div>
                         <div style={{ paddingRight: '10px' }}>
                             <TbCaretDownFilled
@@ -197,7 +197,7 @@ export const AutoRestart: FC = observer(() => {
                         </div>
                     </div>
                 }
-                description='Automatically restart audio pipeline when selected devices become the active device'
+                description='Restart audio when selected device changes.'
             >
             </Field>
             {isOpen && (
