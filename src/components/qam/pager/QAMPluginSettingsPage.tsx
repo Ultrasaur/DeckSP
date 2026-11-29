@@ -55,7 +55,15 @@ export const QAMPluginSettingsPage: FC<{}> = ({ }) => {
                 toast('DeckSP updater', 'The update could not be installed.', 8000);
             }
         } catch (error: any) {
-            toast('DeckSP update failed', error?.message ?? String(error), 10000);
+            const detail = String(error?.message ?? error ?? '');
+            const stage = detail.match(/while ([^:]+):/i)?.[1] ?? '';
+            const shortStage = stage.includes('copying') ? 'file copy'
+                : stage.includes('backup') ? 'backup'
+                : stage.includes('downloading') ? 'download'
+                : stage.includes('validating') ? 'archive check'
+                : stage.includes('GitHub') || stage.includes('release') ? 'release check'
+                : 'installation';
+            toast('DeckSP update failed', `Failed during ${shortStage}. Details were saved to the DeckSP log.`, 8000);
         } finally {
             setIsUpdating(false);
         }
