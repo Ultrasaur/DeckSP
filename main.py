@@ -552,29 +552,42 @@ class Plugin:
                 shutil.copytree(plugin_dir, backup_dir, symlinks=True)
 
                 stage = 'copying the update into the plugin directory'
-                try:
-                    for entry in os.listdir(staging_root):
-                        source_path = os.path.join(staging_root, entry)
-                        destination_path = os.path.join(plugin_dir, entry)
-                        if os.path.isdir(source_path) and not os.path.islink(source_path):
-                            shutil.copytree(source_path, destination_path, dirs_exist_ok=True)
-                        else:
-                            shutil.copy2(source_path, destination_path)
-                except Exception:
-                    log.exception('DeckSP update copy failed; restoring backup')
-                    for entry in os.listdir(plugin_dir):
-                        current_path = os.path.join(plugin_dir, entry)
-                        if os.path.isdir(current_path) and not os.path.islink(current_path):
-                            shutil.rmtree(current_path)
-                        else:
-                            os.remove(current_path)
-                    for entry in os.listdir(backup_dir):
-                        source_path = os.path.join(backup_dir, entry)
-                        destination_path = os.path.join(plugin_dir, entry)
+
+                def remove_path(path):
+                    if os.path.islink(path) or not os.path.isdir(path):
+                        os.remove(path)
+                    else:
+                        shutil.rmtree(path)
+
+                def clear_directory(path):
+                    for name in os.listdir(path):
+                        remove_path(os.path.join(path, name))
+
+                def copy_directory_contents(source_dir, destination_dir):
+                    for name in os.listdir(source_dir):
+                        source_path = os.path.join(source_dir, name)
+                        destination_path = os.path.join(destination_dir, name)
                         if os.path.isdir(source_path) and not os.path.islink(source_path):
                             shutil.copytree(source_path, destination_path, symlinks=True)
                         else:
                             shutil.copy2(source_path, destination_path, follow_symlinks=False)
+
+                try:
+                    # Start from an empty directory so stale files and pre-existing
+                    # symlinks cannot redirect writes outside the plugin directory.
+                    clear_directory(plugin_dir)
+                    copy_directory_contents(staging_root, plugin_dir)
+                except Exception as copy_error:
+                    log.exception('DeckSP update copy failed; attempting to restore backup')
+                    try:
+                        clear_directory(plugin_dir)
+                        copy_directory_contents(backup_dir, plugin_dir)
+                        log.info('DeckSP plugin backup restored successfully')
+                    except Exception as restore_error:
+                        log.exception('CRITICAL: DeckSP plugin backup restoration failed')
+                        raise RuntimeError(
+                            f'Update copy failed ({copy_error}); backup restoration also failed ({restore_error}).'
+                        ) from restore_error
                     raise
 
             log.info('DeckSP testing build installed. Restart Decky Loader to load the updated plugin.')
