@@ -236,8 +236,18 @@ class Plugin:
 
     def _update_eel_cache_and_reload_jdsp(self):
         OnDisk.user.eel_cache.setSetting(self.eel_parser.path, self.eel_parser.cache)
-        self.jdsp.set_and_commit('liveprog_file', "")
-        self.jdsp.set_and_commit('liveprog_file', self.eel_parser.path)
+        clear_result = self.jdsp.set_and_commit('liveprog_file', "")
+        if JdspProxy.has_error(clear_result):
+            raise RuntimeError(f"JamesDSP could not clear the previous Liveprog script: {JdspProxy.unwrap(clear_result)}")
+        set_result = self.jdsp.set_and_commit('liveprog_file', self.eel_parser.path)
+        if JdspProxy.has_error(set_result):
+            raise RuntimeError(f"JamesDSP rejected the Liveprog script path: {JdspProxy.unwrap(set_result)}")
+        verify_result = self.jdsp.get('liveprog_file')
+        if JdspProxy.has_error(verify_result):
+            raise RuntimeError(f"Could not verify the active Liveprog script: {JdspProxy.unwrap(verify_result)}")
+        active_path = (JdspProxy.unwrap(verify_result) or '').strip()
+        if active_path != self.eel_parser.path:
+            raise RuntimeError(f"JamesDSP reports a different Liveprog script: {active_path or '(empty)'}")
 
     def _get_jdsp_all_and_apply_vdc_from_db(self, preset_name):
         vdc_path = self.jdsp.get('ddc_file').get('jdsp_result', '').strip()
@@ -434,9 +444,10 @@ class Plugin:
 
     # general-frontend-call
     async def update_testing_build(self):
-        """Install the latest DeckSP testing ZIP published by this fork's workflow."""
+        """Download, validate and install the latest testing build from this fork."""
         release_url = 'https://api.github.com/repos/Ultrasaur/DeckSP/releases/tags/testing'
         max_archive_size = 50 * 1024 * 1024
+        stage = 'reading GitHub release information'
 
         try:
             request = Request(
@@ -447,54 +458,68 @@ class Plugin:
                     'User-Agent': 'DeckSP-testing-updater'
                 }
             )
-            with urlopen(request, timeout=30) as response:
-                release = json.loads(response.read().decode('utf-8'))
+            with urlopen(request, timeout=45) as response:
+                release_data = response.read(2 * 1024 * 1024 + 1)
+            if len(release_data) > 2 * 1024 * 1024:
+                raise RuntimeError('GitHub release metadata is unexpectedly large.')
+            release = json.loads(release_data.decode('utf-8'))
 
             if release.get('tag_name') != 'testing' or not release.get('prerelease'):
                 raise RuntimeError('The testing release metadata is not valid.')
-
             asset = next((item for item in release.get('assets', []) if item.get('name') == 'DeckSP.zip'), None)
             if asset is None:
                 raise RuntimeError('DeckSP.zip was not found in the testing release.')
+            if not asset.get('browser_download_url'):
+                raise RuntimeError('GitHub did not provide a download URL for DeckSP.zip.')
             if asset.get('size', 0) > max_archive_size:
                 raise RuntimeError('The update archive is unexpectedly large.')
 
+            stage = 'downloading DeckSP.zip'
             download_request = Request(
                 asset['browser_download_url'],
-                headers={'User-Agent': 'DeckSP-testing-updater'}
+                headers={'User-Agent': 'DeckSP-testing-updater', 'Accept': 'application/octet-stream'}
             )
-            with urlopen(download_request, timeout=60) as response:
+            with urlopen(download_request, timeout=90) as response:
                 archive_data = response.read(max_archive_size + 1)
+            if not archive_data:
+                raise RuntimeError('GitHub returned an empty update archive.')
             if len(archive_data) > max_archive_size:
                 raise RuntimeError('The downloaded update archive exceeds the size limit.')
+            if asset.get('size') and len(archive_data) != asset['size']:
+                raise RuntimeError(
+                    f"Downloaded archive size does not match GitHub metadata "
+                    f"({len(archive_data)} bytes received, {asset['size']} expected)."
+                )
 
+            stage = 'validating the ZIP archive'
             with tempfile.TemporaryDirectory(prefix='decksp-update-') as temp_dir:
                 archive_path = os.path.join(temp_dir, 'DeckSP.zip')
                 staging_parent = os.path.join(temp_dir, 'staging')
                 staging_root = os.path.join(staging_parent, 'DeckSP')
                 os.makedirs(staging_root)
-
                 with open(archive_path, 'wb') as archive_file:
                     archive_file.write(archive_data)
 
                 with zipfile.ZipFile(archive_path, 'r') as archive:
+                    seen_paths = set()
                     for info in archive.infolist():
                         member_path = PurePosixPath(info.filename)
-                        if member_path.is_absolute() or '..' in member_path.parts or not member_path.parts or member_path.parts[0] != 'DeckSP':
-                            raise RuntimeError('The update archive contains an unsafe path.')
-
+                        if (member_path.is_absolute() or '..' in member_path.parts
+                                or not member_path.parts or member_path.parts[0] != 'DeckSP'):
+                            raise RuntimeError(f'Unsafe path in update archive: {info.filename}')
+                        normalized = str(member_path)
+                        if normalized in seen_paths:
+                            raise RuntimeError(f'Duplicate path in update archive: {info.filename}')
+                        seen_paths.add(normalized)
                         unix_mode = info.external_attr >> 16
                         if stat.S_ISLNK(unix_mode):
-                            raise RuntimeError('The update archive contains a symbolic link.')
-
-                        relative_parts = member_path.parts[1:]
-                        if not relative_parts:
+                            raise RuntimeError(f'Symbolic links are not allowed in update archive: {info.filename}')
+                        if not member_path.parts[1:]:
                             continue
                         destination = os.path.join(staging_parent, *member_path.parts)
                         if info.is_dir():
                             os.makedirs(destination, exist_ok=True)
                             continue
-
                         os.makedirs(os.path.dirname(destination), exist_ok=True)
                         with archive.open(info, 'r') as source, open(destination, 'wb') as target:
                             shutil.copyfileobj(source, target)
@@ -504,26 +529,42 @@ class Plugin:
                 backend_path = os.path.join(staging_root, 'main.py')
                 if not all(os.path.isfile(path) for path in (metadata_path, frontend_path, backend_path)):
                     raise RuntimeError('The archive is missing required Decky plugin files.')
-
                 with open(metadata_path, 'r', encoding='utf-8') as metadata_file:
                     metadata = json.load(metadata_file)
                 if metadata.get('name') != 'DeckSP':
                     raise RuntimeError('The downloaded archive is not the DeckSP plugin.')
 
-                plugin_dir = decky.DECKY_PLUGIN_DIR
+                stage = 'preparing a backup of the installed plugin'
+                plugin_dir = os.path.realpath(decky.DECKY_PLUGIN_DIR)
+                if not os.path.isdir(plugin_dir):
+                    raise RuntimeError(f'Installed plugin directory does not exist: {plugin_dir}')
                 backup_dir = os.path.join(temp_dir, 'backup')
                 shutil.copytree(plugin_dir, backup_dir, symlinks=True)
 
+                stage = 'copying the update into the plugin directory'
                 try:
                     for entry in os.listdir(staging_root):
                         source_path = os.path.join(staging_root, entry)
                         destination_path = os.path.join(plugin_dir, entry)
-                        if os.path.isdir(source_path):
+                        if os.path.isdir(source_path) and not os.path.islink(source_path):
                             shutil.copytree(source_path, destination_path, dirs_exist_ok=True)
                         else:
                             shutil.copy2(source_path, destination_path)
                 except Exception:
-                    shutil.copytree(backup_dir, plugin_dir, dirs_exist_ok=True, symlinks=True)
+                    log.exception('DeckSP update copy failed; restoring backup')
+                    for entry in os.listdir(plugin_dir):
+                        current_path = os.path.join(plugin_dir, entry)
+                        if os.path.isdir(current_path) and not os.path.islink(current_path):
+                            shutil.rmtree(current_path)
+                        else:
+                            os.remove(current_path)
+                    for entry in os.listdir(backup_dir):
+                        source_path = os.path.join(backup_dir, entry)
+                        destination_path = os.path.join(plugin_dir, entry)
+                        if os.path.isdir(source_path) and not os.path.islink(source_path):
+                            shutil.copytree(source_path, destination_path, symlinks=True)
+                        else:
+                            shutil.copy2(source_path, destination_path, follow_symlinks=False)
                     raise
 
             log.info('DeckSP testing build installed. Restart Decky Loader to load the updated plugin.')
@@ -533,8 +574,8 @@ class Plugin:
                 'restart_required': True
             }
         except Exception as e:
-            log.exception('Failed to install DeckSP testing update')
-            return wrap_error(f'DeckSP update failed: {e}')
+            log.exception(f'DeckSP testing updater failed while {stage}')
+            return wrap_error(f'DeckSP update failed while {stage}: {type(e).__name__}: {e}')
 
     # general-frontend-call
     async def get_static_data(self):
