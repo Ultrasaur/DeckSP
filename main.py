@@ -454,7 +454,7 @@ class Plugin:
 
     # general-frontend-call
     async def update_testing_build(self):
-        """Download, validate and install the latest testing build from this fork."""
+        """Download, validate and atomically install the latest testing build."""
         release_url = 'https://api.github.com/repos/Ultrasaur/DeckSP/releases/tags/testing'
         max_archive_size = 50 * 1024 * 1024
         stage = 'reading GitHub release information'
@@ -477,10 +477,8 @@ class Plugin:
             if release.get('tag_name') != 'testing' or not release.get('prerelease'):
                 raise RuntimeError('The testing release metadata is not valid.')
             asset = next((item for item in release.get('assets', []) if item.get('name') == 'DeckSP.zip'), None)
-            if asset is None:
+            if asset is None or not asset.get('browser_download_url'):
                 raise RuntimeError('DeckSP.zip was not found in the testing release.')
-            if not asset.get('browser_download_url'):
-                raise RuntimeError('GitHub did not provide a download URL for DeckSP.zip.')
             if asset.get('size', 0) > max_archive_size:
                 raise RuntimeError('The update archive is unexpectedly large.')
 
@@ -501,15 +499,24 @@ class Plugin:
                     f"({len(archive_data)} bytes received, {asset['size']} expected)."
                 )
 
-            stage = 'validating the ZIP archive'
-            with tempfile.TemporaryDirectory(prefix='decksp-update-') as temp_dir:
+            plugin_dir = os.path.realpath(decky.DECKY_PLUGIN_DIR)
+            if not os.path.isdir(plugin_dir):
+                raise RuntimeError(f'Installed plugin directory does not exist: {plugin_dir}')
+            plugin_parent = os.path.dirname(plugin_dir)
+
+            # Keep the workspace beside the plugin so directory renames stay on one filesystem.
+            stage = 'preparing update beside installed plugin'
+            with tempfile.TemporaryDirectory(prefix='.DeckSP-update-', dir=plugin_parent) as temp_dir:
                 archive_path = os.path.join(temp_dir, 'DeckSP.zip')
                 staging_parent = os.path.join(temp_dir, 'staging')
                 staging_root = os.path.join(staging_parent, 'DeckSP')
+                candidate_dir = os.path.join(temp_dir, 'DeckSP-new')
+                backup_dir = os.path.join(temp_dir, 'DeckSP-backup')
                 os.makedirs(staging_root)
                 with open(archive_path, 'wb') as archive_file:
                     archive_file.write(archive_data)
 
+                stage = 'validating the ZIP archive'
                 with zipfile.ZipFile(archive_path, 'r') as archive:
                     seen_paths = set()
                     for info in archive.infolist():
@@ -544,54 +551,31 @@ class Plugin:
                 if metadata.get('name') != 'DeckSP':
                     raise RuntimeError('The downloaded archive is not the DeckSP plugin.')
 
-                stage = 'preparing a backup of the installed plugin'
-                plugin_dir = os.path.realpath(decky.DECKY_PLUGIN_DIR)
-                if not os.path.isdir(plugin_dir):
-                    raise RuntimeError(f'Installed plugin directory does not exist: {plugin_dir}')
-                backup_dir = os.path.join(temp_dir, 'backup')
-                shutil.copytree(plugin_dir, backup_dir, symlinks=True)
+                stage = 'preparing update beside installed plugin'
+                # Complete the new tree before moving the installed directory.
+                os.replace(staging_root, candidate_dir)
 
-                stage = 'copying the update into the plugin directory'
-
-                def remove_path(path):
-                    if os.path.islink(path) or not os.path.isdir(path):
-                        os.remove(path)
-                    else:
-                        shutil.rmtree(path)
-
-                def clear_directory(path):
-                    for name in os.listdir(path):
-                        remove_path(os.path.join(path, name))
-
-                def copy_directory_contents(source_dir, destination_dir):
-                    for name in os.listdir(source_dir):
-                        source_path = os.path.join(source_dir, name)
-                        destination_path = os.path.join(destination_dir, name)
-                        if os.path.isdir(source_path) and not os.path.islink(source_path):
-                            shutil.copytree(source_path, destination_path, symlinks=True)
-                        else:
-                            shutil.copy2(source_path, destination_path, follow_symlinks=False)
-
+                stage = 'atomically replacing the installed plugin'
+                os.replace(plugin_dir, backup_dir)
                 try:
-                    # Start from an empty directory so stale files and pre-existing
-                    # symlinks cannot redirect writes outside the plugin directory.
-                    clear_directory(plugin_dir)
-                    copy_directory_contents(staging_root, plugin_dir)
-                except Exception as copy_error:
-                    log.exception('DeckSP update copy failed; attempting to restore backup')
+                    os.replace(candidate_dir, plugin_dir)
+                except Exception as install_error:
+                    log.exception('DeckSP atomic install failed; restoring previous plugin directory')
                     try:
-                        clear_directory(plugin_dir)
-                        copy_directory_contents(backup_dir, plugin_dir)
-                        log.info('DeckSP plugin backup restored successfully')
+                        os.replace(backup_dir, plugin_dir)
+                        log.info('Previous DeckSP plugin directory restored successfully')
                     except Exception as restore_error:
-                        log.exception('CRITICAL: DeckSP plugin backup restoration failed')
-                        stage = 'restoring the backup after a failed copy'
+                        log.exception('CRITICAL: DeckSP plugin directory restoration failed')
+                        stage = 'restoring the backup after a failed replacement'
                         raise RuntimeError(
-                            f'Update copy failed ({copy_error}); backup restoration also failed ({restore_error}).'
+                            f'Atomic install failed ({install_error}); restoration also failed ({restore_error}).'
                         ) from restore_error
                     raise
 
-            log.info('DeckSP testing build installed. Restart Decky Loader to load the updated plugin.')
+                # Cleanup is best-effort; it must not invalidate a completed installation.
+                shutil.rmtree(backup_dir, ignore_errors=True)
+
+            log.info('DeckSP testing build installed atomically. Restart Decky Loader to load the updated plugin.')
             return {
                 'updated': True,
                 'version': release.get('tag_name', 'testing'),
@@ -603,9 +587,9 @@ class Plugin:
                 'reading GitHub release information': ('UPD-001', 'release'),
                 'downloading DeckSP.zip': ('UPD-002', 'download'),
                 'validating the ZIP archive': ('UPD-003', 'archive'),
-                'preparing a backup of the installed plugin': ('UPD-007', 'backup'),
-                'copying the update into the plugin directory': ('UPD-004', 'copy'),
-                'restoring the backup after a failed copy': ('UPD-005', 'restore')
+                'preparing update beside installed plugin': ('UPD-007', 'prepare'),
+                'atomically replacing the installed plugin': ('UPD-004', 'replace'),
+                'restoring the backup after a failed replacement': ('UPD-005', 'restore')
             }
             code, label = stage_codes.get(stage, ('UPD-006', 'update'))
             if isinstance(e, PermissionError):
