@@ -6,7 +6,7 @@ import { usePluginStateContext } from '../../../hooks/contextHooks';
 import { ButtonItem, Field, Focusable, Navigation, PanelSection, PanelSectionRow } from '@decky/ui';
 import { QAMHiglightable } from '../QAMHiglightable';
 import { FaCircleExclamation, FaCircleInfo } from 'react-icons/fa6';
-import { infoRoute } from '../../../defines/constants';
+import { infoRoute, PLUGIN_VERSION } from '../../../defines/constants';
 import { EnableInDesktopToggle } from '../EnableInDesktopToggle';
 import { SocialButton } from '../../generic/SocialButton';
 import { SiGithub, SiKofi } from "react-icons/si";
@@ -34,9 +34,13 @@ export const QAMPluginSettingsPage: FC<{}> = ({ }) => {
             const enabled = ['1', 'true', 'yes', 'enabled'].includes(enabledValue)
                 ? 'ON'
                 : ['0', 'false', 'no', 'disabled'].includes(enabledValue) ? 'OFF' : '?';
-            toast(`EQ check v${result.build_id}`, `Files: ${result.status}; EQ: ${enabled}`, 8000);
+            const fileStatus = result.status === 'ok' ? 'Files OK'
+                : result.status === 'content_mismatch' ? 'Files differ'
+                : result.status === 'installed_script_missing' ? 'File missing'
+                : 'File error';
+            toast(`EQ v${result.build_id}`, `${fileStatus} / EQ ${enabled}`, 8000);
         } catch {
-            toast('EQ check failed', 'See DeckSP log.', 8000);
+            toast(`EQ v${PLUGIN_VERSION} failed`, 'See log', 8000);
         } finally {
             setIsCheckingEqScript(false);
         }
@@ -48,9 +52,9 @@ export const QAMPluginSettingsPage: FC<{}> = ({ }) => {
         try {
             const result = await Backend.updateTestingBuild();
             if (result.updated) {
-                toast('DeckSP update', `v${result.version} installed. Restart now.`, 8000);
+                toast(`DeckSP v${result.version}`, 'Installed. Restart now.', 8000);
             } else {
-                toast('DeckSP updater', 'The update could not be installed.', 8000);
+                toast('Update failed', 'See log', 8000);
             }
         } catch (error: any) {
             const detail = String(error?.message ?? error ?? '');
@@ -83,34 +87,34 @@ export const QAMPluginSettingsPage: FC<{}> = ({ }) => {
                 </PanelSectionRow>
                 <PanelSectionRow>
                     <Field
-                        label='Version: 1.1.4'
-                        description='Installed DeckSP version.'
+                        label={`DeckSP v${PLUGIN_VERSION}`}
+                        description='Plugin version'
                     />
                 </PanelSectionRow>
                 <PanelSectionRow>
                     <ButtonItem
                         description={isCheckingEqScript
                             ? 'Checking EQ files...'
-                            : 'Check bundled EQ files and JamesDSP status.'}
+                            : 'Check EQ files and status.'}
                         layout='below'
                         onClick={checkEqScript}
                     >
-                        {isCheckingEqScript ? 'Checking...' : 'Check EQ install'}
+                        {isCheckingEqScript ? 'Checking...' : 'Check EQ'}
                     </ButtonItem>
                 </PanelSectionRow>
                 <PanelSectionRow>
                     <ButtonItem
                         description={isUpdating
                             ? 'Installing update...'
-                            : 'Install latest testing version. Restart now.'}
+                            : 'Install test update. Restart now.'}
                         layout='below'
                         onClick={installTestingUpdate}
                     >
-                        {isUpdating ? 'Updating...' : 'Update DeckSP'}
+                        {isUpdating ? 'Updating...' : 'Update'}
                     </ButtonItem>
                 </PanelSectionRow>
                 <PanelSectionRow>
-                    <ButtonItem description='Fix missing audio' layout='below' onClick={() => PluginManager.restartPipeline()}>
+                    <ButtonItem description='Fix audio output' layout='below' onClick={() => PluginManager.restartPipeline()}>
                         Restart audio
                     </ButtonItem>
                 </PanelSectionRow>
@@ -146,7 +150,7 @@ export const WarningMessages: FC = observer(() => {
                 </h3>
                 {PluginManager.messages.map((msg, index) => (
                     <QAMHiglightable bottomSeparator='standard'>
-                        <Focusable key={index} style={{ margin: '3px 8px', fontSize: '12px', whiteSpace: 'pre-wrap' }} onActivate={() => { }}>
+                        <Focusable key={index} style={{ margin: '3px 8px', fontSize: '11px', lineHeight: '1.25', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxWidth: '100%', boxSizing: 'border-box' }} onActivate={() => { }}>
                             {msg}
                         </Focusable>
                     </QAMHiglightable>

@@ -23,7 +23,7 @@ from utils import SettingDef, compare_versions, flatpak_CMD, get_xauthority, wra
 import decky
 
 APPLICATION_ID = "me.timschneeberger.jdsp4linux"
-DECKSP_BUILD_ID = '1.1.4'
+DECKSP_BUILD_ID = '1.1.5'
 JDSP_LOG_DIR =  os.path.join(decky.DECKY_PLUGIN_LOG_DIR, 'jdsp')
 JDSP_LOG = os.path.join(JDSP_LOG_DIR, 'jdsp.log')
 JDSP_MIN_VER = '2.7.0'
@@ -644,7 +644,7 @@ class Plugin:
             log.info(
                 'DeckSP testing build installed. '
                 f'Bundled EQ script sync: {"success" if eq_script_synced else "failed"}. '
-                'Restart Decky Loader to load the updated plugin.'
+                'Restart now to load the updated plugin.'
             )
             return {
                 'updated': True,
