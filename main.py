@@ -251,7 +251,8 @@ class Plugin:
             sony_destination = os.path.join(profile_dir, 'Sony Inzone H6 Air.eel')
             legacy_sony = os.path.join(liveprog_dir, 'Sony Inzone H6 Air.eel')
             sony_source = os.path.join(decky.DECKY_PLUGIN_DIR, 'assets', 'Sony Inzone H6 Air.eel')
-            if not os.path.exists(sony_destination):
+            deleted_profiles = OnDisk.user.settings.getSetting('deletedEqProfiles') or []
+            if not os.path.exists(sony_destination) and 'Sony Inzone H6 Air' not in deleted_profiles:
                 seed_source = legacy_sony if os.path.isfile(legacy_sony) else sony_source
                 if os.path.isfile(seed_source):
                     shutil.copy2(seed_source, sony_destination)
@@ -340,6 +341,10 @@ class Plugin:
             with open(temporary, 'w', encoding='utf-8', newline='\\n') as output:
                 output.write(script)
             os.replace(temporary, destination)
+            deleted_profiles = OnDisk.user.settings.getSetting('deletedEqProfiles') or []
+            if name in deleted_profiles:
+                deleted_profiles.remove(name)
+                OnDisk.user.settings.setSetting('deletedEqProfiles', deleted_profiles)
             active = OnDisk.user.settings.getSetting('activeEqProfile') or 'Default'
             if active == name:
                 self._load_eq_profile(name)
@@ -359,7 +364,14 @@ class Plugin:
             if not os.path.isfile(path):
                 raise FileNotFoundError(f'EQ profile not found: {name}')
             os.remove(path)
-            OnDisk.user.eel_cache.removeSetting(path)
+            deleted_profiles = OnDisk.user.settings.getSetting('deletedEqProfiles') or []
+            if name not in deleted_profiles:
+                deleted_profiles.append(name)
+                OnDisk.user.settings.setSetting('deletedEqProfiles', deleted_profiles)
+            liveprog_copy = os.path.join(self._liveprog_dir(), name + '.eel')
+            if os.path.isfile(liveprog_copy):
+                os.remove(liveprog_copy)
+            OnDisk.user.eel_cache.removeSetting(liveprog_copy)
             OnDisk.user.eel_cache.commit()
             return {'name': name, 'deleted': True, 'active': active == name}
         except Exception as e:
