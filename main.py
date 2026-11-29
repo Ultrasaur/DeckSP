@@ -266,7 +266,7 @@ class Plugin:
                         metadata = next((line for line in bundled_file if line.startswith('// DECKSP_EQ_DATA:')), None)
                     if metadata:
                         with open(sony_destination, 'a', encoding='utf-8') as profile_file:
-                            profile_file.write('\\n' + metadata + '\\n')
+                            profile_file.write('\n' + metadata + '\n')
 
             default_source = self._eq_profile_path('Default')
             default_liveprog = os.path.join(liveprog_dir, 'DeckSP_Default_EQ.eel')
