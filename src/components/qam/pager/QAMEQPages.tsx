@@ -14,8 +14,6 @@ export const QAMEQHomePage: FC = () => {
     const { data: eelData, setData: setEelData, ready } = useEELDataContext();
     const [profiles, setProfiles] = useState<EQProfilesData>();
     const [busy, setBusy] = useState(false);
-    const { setData: triggerEelReload } = useEELTriggerContext();
-    const { data: dspSettings, setData: setDspSettings } = useDspSettingsContext();
 
     const refresh = useCallback(async () => {
         const result = await Backend.getEqProfiles();
@@ -99,11 +97,14 @@ export const QAMEQEditorPage: FC = () => {
     const [name, setName] = useState('');
     const [script, setScript] = useState('');
     const [busy, setBusy] = useState(false);
+    const { setData: triggerEelReload } = useEELTriggerContext();
+    const { data: dspSettings, setData: setDspSettings } = useDspSettingsContext();
 
     const refresh = useCallback(async () => {
         const result = await Backend.getEqProfiles();
         setProfiles(result.profiles);
         setSelected(current => result.profiles.some(profile => profile.name === current) ? current : result.active);
+        return result;
     }, []);
 
     const load = useCallback(async (profileName: string) => {
@@ -121,7 +122,7 @@ export const QAMEQEditorPage: FC = () => {
     }, []);
 
     useEffect(() => {
-        refresh().then(() => load('Default')).catch(error => toast('EQ profiles', String(error)));
+        refresh().then(result => load(result.active)).catch(error => toast('EQ profiles', String(error)));
     }, [refresh, load]);
 
     const options = useMemo(() => profiles.map(profile => ({ label: profile.name, data: profile.name })), [profiles]);
