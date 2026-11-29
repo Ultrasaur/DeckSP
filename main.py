@@ -214,36 +214,46 @@ class Plugin:
         return result
 
     def _install_bundled_eel_script(self):
-        """Synchronize the bundled EQ script to JamesDSP without needless rewrites."""
-        source = os.path.join(decky.DECKY_PLUGIN_DIR, 'assets', 'parametric_stereo_eq_8_controls.eel')
+        """Synchronize bundled EQ profiles to JamesDSP Liveprog."""
         liveprog_dir = os.path.expanduser('~/.var/app/me.timschneeberger.jdsp4linux/config/jamesdsp/liveprog')
-        destination = os.path.join(liveprog_dir, 'DeckSP_Parametric_Stereo_EQ_8_Controls.eel')
-        temporary = destination + '.decksp-update'
-
+        profiles = (
+            ('parametric_stereo_eq_8_controls.eel',
+             'DeckSP_Parametric_Stereo_EQ_8_Controls.eel'),
+            ('Sony Inzone H6 Air.eel',
+             'Sony Inzone H6 Air.eel'),
+        )
         try:
-            if not os.path.isfile(source):
-                log.error(f'Bundled parametric EQ script was not found: {source}')
-                return False
-
             os.makedirs(liveprog_dir, exist_ok=True)
-            source_info = self._eq_script_file_info(source)
-            destination_info = self._eq_script_file_info(destination)
-            if (source_info.get('sha256') and
-                    source_info.get('sha256') == destination_info.get('sha256')):
-                log.info('Bundled parametric EQ script is already up to date')
-                return True
+            all_ok = True
+            for source_name, destination_name in profiles:
+                source = os.path.join(decky.DECKY_PLUGIN_DIR, 'assets', source_name)
+                destination = os.path.join(liveprog_dir, destination_name)
+                temporary = destination + '.decksp-update'
+                if not os.path.isfile(source):
+                    log.error(f'Bundled EQ script was not found: {source}')
+                    all_ok = False
+                    continue
 
-            shutil.copyfile(source, temporary)
-            os.replace(temporary, destination)
-            log.info(f'Updated bundled 8-control parametric EQ script: {destination}')
-            return True
+                source_info = self._eq_script_file_info(source)
+                destination_info = self._eq_script_file_info(destination)
+                if (source_info.get('sha256') and
+                        source_info.get('sha256') == destination_info.get('sha256')):
+                    log.info(f'JamesDSP EQ profile is already up to date: {destination_name}')
+                    continue
+
+                shutil.copyfile(source, temporary)
+                os.replace(temporary, destination)
+                log.info(f'Updated JamesDSP EQ profile: {destination}')
+            return all_ok
         except Exception as e:
-            log.exception(f'Unable to synchronize bundled parametric EQ script: {e}')
-            try:
-                if os.path.exists(temporary):
-                    os.remove(temporary)
-            except OSError:
-                log.exception('Unable to remove temporary EQ script update')
+            log.exception(f'Unable to synchronize bundled EQ profiles: {e}')
+            for _, destination_name in profiles:
+                temporary = os.path.join(liveprog_dir, destination_name + '.decksp-update')
+                try:
+                    if os.path.exists(temporary):
+                        os.remove(temporary)
+                except OSError:
+                    log.exception(f'Unable to remove temporary EQ profile: {temporary}')
             return False
 
     def _clean_eel_cache(self):
