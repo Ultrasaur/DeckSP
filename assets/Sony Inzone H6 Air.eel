@@ -1,0 +1,934 @@
+// Sony Inzone H6 Air — stereo parametric EQ for DeckSP / JamesDSP Liveprog
+// 24 peaking filters per channel. Filter settings are fixed to the supplied profile.
+// Only the independent channel preamps are exposed as controls.
+
+desc: Sony Inzone H6 Air
+author: Ultrasaur / DeckSP
+
+preamp_l:-0.9<-12,12,0.1>Left preamp (dB)
+preamp_r:-0.3<-12,12,0.1>Right preamp (dB)
+
+@init
+preamp_l = -0.9;
+preamp_r = -0.3;
+gain_l = 10 ^ (preamp_l / 20);
+gain_r = 10 ^ (preamp_r / 20);
+
+// Left band 1: 13500 Hz, 1.3 dB, Q 5
+lf01 = 13500;
+lg01 = 1.3;
+lq01 = 5;
+lA01 = 10 ^ (lg01 / 40);
+lw01 = 2 * $pi * lf01 / srate;
+lc01 = cos(lw01);
+la01 = sin(lw01) / (2 * lq01);
+ld01 = 1 + la01 / lA01;
+lb0_01 = (1 + la01 * lA01) / ld01;
+lb1_01 = (-2 * lc01) / ld01;
+lb2_01 = (1 - la01 * lA01) / ld01;
+la1_01 = (-2 * lc01) / ld01;
+la2_01 = (1 - la01 / lA01) / ld01;
+lx1_01 = 0; lx2_01 = 0; ly1_01 = 0; ly2_01 = 0;
+
+// Left band 2: 10500 Hz, -1.45 dB, Q 5
+lf02 = 10500;
+lg02 = -1.45;
+lq02 = 5;
+lA02 = 10 ^ (lg02 / 40);
+lw02 = 2 * $pi * lf02 / srate;
+lc02 = cos(lw02);
+la02 = sin(lw02) / (2 * lq02);
+ld02 = 1 + la02 / lA02;
+lb0_02 = (1 + la02 * lA02) / ld02;
+lb1_02 = (-2 * lc02) / ld02;
+lb2_02 = (1 - la02 * lA02) / ld02;
+la1_02 = (-2 * lc02) / ld02;
+la2_02 = (1 - la02 / lA02) / ld02;
+lx1_02 = 0; lx2_02 = 0; ly1_02 = 0; ly2_02 = 0;
+
+// Left band 3: 8500 Hz, -0.65 dB, Q 5
+lf03 = 8500;
+lg03 = -0.65;
+lq03 = 5;
+lA03 = 10 ^ (lg03 / 40);
+lw03 = 2 * $pi * lf03 / srate;
+lc03 = cos(lw03);
+la03 = sin(lw03) / (2 * lq03);
+ld03 = 1 + la03 / lA03;
+lb0_03 = (1 + la03 * lA03) / ld03;
+lb1_03 = (-2 * lc03) / ld03;
+lb2_03 = (1 - la03 * lA03) / ld03;
+la1_03 = (-2 * lc03) / ld03;
+la2_03 = (1 - la03 / lA03) / ld03;
+lx1_03 = 0; lx2_03 = 0; ly1_03 = 0; ly2_03 = 0;
+
+// Left band 4: 7000 Hz, 0 dB, Q 5
+lf04 = 7000;
+lg04 = 0;
+lq04 = 5;
+lA04 = 10 ^ (lg04 / 40);
+lw04 = 2 * $pi * lf04 / srate;
+lc04 = cos(lw04);
+la04 = sin(lw04) / (2 * lq04);
+ld04 = 1 + la04 / lA04;
+lb0_04 = (1 + la04 * lA04) / ld04;
+lb1_04 = (-2 * lc04) / ld04;
+lb2_04 = (1 - la04 * lA04) / ld04;
+la1_04 = (-2 * lc04) / ld04;
+la2_04 = (1 - la04 / lA04) / ld04;
+lx1_04 = 0; lx2_04 = 0; ly1_04 = 0; ly2_04 = 0;
+
+// Left band 5: 5800 Hz, -0.45 dB, Q 5
+lf05 = 5800;
+lg05 = -0.45;
+lq05 = 5;
+lA05 = 10 ^ (lg05 / 40);
+lw05 = 2 * $pi * lf05 / srate;
+lc05 = cos(lw05);
+la05 = sin(lw05) / (2 * lq05);
+ld05 = 1 + la05 / lA05;
+lb0_05 = (1 + la05 * lA05) / ld05;
+lb1_05 = (-2 * lc05) / ld05;
+lb2_05 = (1 - la05 * lA05) / ld05;
+la1_05 = (-2 * lc05) / ld05;
+la2_05 = (1 - la05 / lA05) / ld05;
+lx1_05 = 0; lx2_05 = 0; ly1_05 = 0; ly2_05 = 0;
+
+// Left band 6: 4800 Hz, -0.3 dB, Q 5
+lf06 = 4800;
+lg06 = -0.3;
+lq06 = 5;
+lA06 = 10 ^ (lg06 / 40);
+lw06 = 2 * $pi * lf06 / srate;
+lc06 = cos(lw06);
+la06 = sin(lw06) / (2 * lq06);
+ld06 = 1 + la06 / lA06;
+lb0_06 = (1 + la06 * lA06) / ld06;
+lb1_06 = (-2 * lc06) / ld06;
+lb2_06 = (1 - la06 * lA06) / ld06;
+la1_06 = (-2 * lc06) / ld06;
+la2_06 = (1 - la06 / lA06) / ld06;
+lx1_06 = 0; lx2_06 = 0; ly1_06 = 0; ly2_06 = 0;
+
+// Left band 7: 4000 Hz, -0.8 dB, Q 5
+lf07 = 4000;
+lg07 = -0.8;
+lq07 = 5;
+lA07 = 10 ^ (lg07 / 40);
+lw07 = 2 * $pi * lf07 / srate;
+lc07 = cos(lw07);
+la07 = sin(lw07) / (2 * lq07);
+ld07 = 1 + la07 / lA07;
+lb0_07 = (1 + la07 * lA07) / ld07;
+lb1_07 = (-2 * lc07) / ld07;
+lb2_07 = (1 - la07 * lA07) / ld07;
+la1_07 = (-2 * lc07) / ld07;
+la2_07 = (1 - la07 / lA07) / ld07;
+lx1_07 = 0; lx2_07 = 0; ly1_07 = 0; ly2_07 = 0;
+
+// Left band 8: 3400 Hz, -0.7 dB, Q 5
+lf08 = 3400;
+lg08 = -0.7;
+lq08 = 5;
+lA08 = 10 ^ (lg08 / 40);
+lw08 = 2 * $pi * lf08 / srate;
+lc08 = cos(lw08);
+la08 = sin(lw08) / (2 * lq08);
+ld08 = 1 + la08 / lA08;
+lb0_08 = (1 + la08 * lA08) / ld08;
+lb1_08 = (-2 * lc08) / ld08;
+lb2_08 = (1 - la08 * lA08) / ld08;
+la1_08 = (-2 * lc08) / ld08;
+la2_08 = (1 - la08 / lA08) / ld08;
+lx1_08 = 0; lx2_08 = 0; ly1_08 = 0; ly2_08 = 0;
+
+// Left band 9: 2900 Hz, -0.15 dB, Q 5
+lf09 = 2900;
+lg09 = -0.15;
+lq09 = 5;
+lA09 = 10 ^ (lg09 / 40);
+lw09 = 2 * $pi * lf09 / srate;
+lc09 = cos(lw09);
+la09 = sin(lw09) / (2 * lq09);
+ld09 = 1 + la09 / lA09;
+lb0_09 = (1 + la09 * lA09) / ld09;
+lb1_09 = (-2 * lc09) / ld09;
+lb2_09 = (1 - la09 * lA09) / ld09;
+la1_09 = (-2 * lc09) / ld09;
+la2_09 = (1 - la09 / lA09) / ld09;
+lx1_09 = 0; lx2_09 = 0; ly1_09 = 0; ly2_09 = 0;
+
+// Left band 10: 2500 Hz, 0.25 dB, Q 5
+lf10 = 2500;
+lg10 = 0.25;
+lq10 = 5;
+lA10 = 10 ^ (lg10 / 40);
+lw10 = 2 * $pi * lf10 / srate;
+lc10 = cos(lw10);
+la10 = sin(lw10) / (2 * lq10);
+ld10 = 1 + la10 / lA10;
+lb0_10 = (1 + la10 * lA10) / ld10;
+lb1_10 = (-2 * lc10) / ld10;
+lb2_10 = (1 - la10 * lA10) / ld10;
+la1_10 = (-2 * lc10) / ld10;
+la2_10 = (1 - la10 / lA10) / ld10;
+lx1_10 = 0; lx2_10 = 0; ly1_10 = 0; ly2_10 = 0;
+
+// Left band 11: 2150 Hz, 0.7 dB, Q 5
+lf11 = 2150;
+lg11 = 0.7;
+lq11 = 5;
+lA11 = 10 ^ (lg11 / 40);
+lw11 = 2 * $pi * lf11 / srate;
+lc11 = cos(lw11);
+la11 = sin(lw11) / (2 * lq11);
+ld11 = 1 + la11 / lA11;
+lb0_11 = (1 + la11 * lA11) / ld11;
+lb1_11 = (-2 * lc11) / ld11;
+lb2_11 = (1 - la11 * lA11) / ld11;
+la1_11 = (-2 * lc11) / ld11;
+la2_11 = (1 - la11 / lA11) / ld11;
+lx1_11 = 0; lx2_11 = 0; ly1_11 = 0; ly2_11 = 0;
+
+// Left band 12: 1850 Hz, 0.3 dB, Q 5
+lf12 = 1850;
+lg12 = 0.3;
+lq12 = 5;
+lA12 = 10 ^ (lg12 / 40);
+lw12 = 2 * $pi * lf12 / srate;
+lc12 = cos(lw12);
+la12 = sin(lw12) / (2 * lq12);
+ld12 = 1 + la12 / lA12;
+lb0_12 = (1 + la12 * lA12) / ld12;
+lb1_12 = (-2 * lc12) / ld12;
+lb2_12 = (1 - la12 * lA12) / ld12;
+la1_12 = (-2 * lc12) / ld12;
+la2_12 = (1 - la12 / lA12) / ld12;
+lx1_12 = 0; lx2_12 = 0; ly1_12 = 0; ly2_12 = 0;
+
+// Left band 13: 1600 Hz, 0.15 dB, Q 5
+lf13 = 1600;
+lg13 = 0.15;
+lq13 = 5;
+lA13 = 10 ^ (lg13 / 40);
+lw13 = 2 * $pi * lf13 / srate;
+lc13 = cos(lw13);
+la13 = sin(lw13) / (2 * lq13);
+ld13 = 1 + la13 / lA13;
+lb0_13 = (1 + la13 * lA13) / ld13;
+lb1_13 = (-2 * lc13) / ld13;
+lb2_13 = (1 - la13 * lA13) / ld13;
+la1_13 = (-2 * lc13) / ld13;
+la2_13 = (1 - la13 / lA13) / ld13;
+lx1_13 = 0; lx2_13 = 0; ly1_13 = 0; ly2_13 = 0;
+
+// Left band 14: 1370 Hz, 0.4 dB, Q 5
+lf14 = 1370;
+lg14 = 0.4;
+lq14 = 5;
+lA14 = 10 ^ (lg14 / 40);
+lw14 = 2 * $pi * lf14 / srate;
+lc14 = cos(lw14);
+la14 = sin(lw14) / (2 * lq14);
+ld14 = 1 + la14 / lA14;
+lb0_14 = (1 + la14 * lA14) / ld14;
+lb1_14 = (-2 * lc14) / ld14;
+lb2_14 = (1 - la14 * lA14) / ld14;
+la1_14 = (-2 * lc14) / ld14;
+la2_14 = (1 - la14 / lA14) / ld14;
+lx1_14 = 0; lx2_14 = 0; ly1_14 = 0; ly2_14 = 0;
+
+// Left band 15: 1170 Hz, 0.15 dB, Q 5
+lf15 = 1170;
+lg15 = 0.15;
+lq15 = 5;
+lA15 = 10 ^ (lg15 / 40);
+lw15 = 2 * $pi * lf15 / srate;
+lc15 = cos(lw15);
+la15 = sin(lw15) / (2 * lq15);
+ld15 = 1 + la15 / lA15;
+lb0_15 = (1 + la15 * lA15) / ld15;
+lb1_15 = (-2 * lc15) / ld15;
+lb2_15 = (1 - la15 * lA15) / ld15;
+la1_15 = (-2 * lc15) / ld15;
+la2_15 = (1 - la15 / lA15) / ld15;
+lx1_15 = 0; lx2_15 = 0; ly1_15 = 0; ly2_15 = 0;
+
+// Left band 16: 1000 Hz, 0.15 dB, Q 5
+lf16 = 1000;
+lg16 = 0.15;
+lq16 = 5;
+lA16 = 10 ^ (lg16 / 40);
+lw16 = 2 * $pi * lf16 / srate;
+lc16 = cos(lw16);
+la16 = sin(lw16) / (2 * lq16);
+ld16 = 1 + la16 / lA16;
+lb0_16 = (1 + la16 * lA16) / ld16;
+lb1_16 = (-2 * lc16) / ld16;
+lb2_16 = (1 - la16 * lA16) / ld16;
+la1_16 = (-2 * lc16) / ld16;
+la2_16 = (1 - la16 / lA16) / ld16;
+lx1_16 = 0; lx2_16 = 0; ly1_16 = 0; ly2_16 = 0;
+
+// Left band 17: 840 Hz, 0.05 dB, Q 5
+lf17 = 840;
+lg17 = 0.05;
+lq17 = 5;
+lA17 = 10 ^ (lg17 / 40);
+lw17 = 2 * $pi * lf17 / srate;
+lc17 = cos(lw17);
+la17 = sin(lw17) / (2 * lq17);
+ld17 = 1 + la17 / lA17;
+lb0_17 = (1 + la17 * lA17) / ld17;
+lb1_17 = (-2 * lc17) / ld17;
+lb2_17 = (1 - la17 * lA17) / ld17;
+la1_17 = (-2 * lc17) / ld17;
+la2_17 = (1 - la17 / lA17) / ld17;
+lx1_17 = 0; lx2_17 = 0; ly1_17 = 0; ly2_17 = 0;
+
+// Left band 18: 700 Hz, 0.1 dB, Q 5
+lf18 = 700;
+lg18 = 0.1;
+lq18 = 5;
+lA18 = 10 ^ (lg18 / 40);
+lw18 = 2 * $pi * lf18 / srate;
+lc18 = cos(lw18);
+la18 = sin(lw18) / (2 * lq18);
+ld18 = 1 + la18 / lA18;
+lb0_18 = (1 + la18 * lA18) / ld18;
+lb1_18 = (-2 * lc18) / ld18;
+lb2_18 = (1 - la18 * lA18) / ld18;
+la1_18 = (-2 * lc18) / ld18;
+la2_18 = (1 - la18 / lA18) / ld18;
+lx1_18 = 0; lx2_18 = 0; ly1_18 = 0; ly2_18 = 0;
+
+// Left band 19: 570 Hz, 0 dB, Q 5
+lf19 = 570;
+lg19 = 0;
+lq19 = 5;
+lA19 = 10 ^ (lg19 / 40);
+lw19 = 2 * $pi * lf19 / srate;
+lc19 = cos(lw19);
+la19 = sin(lw19) / (2 * lq19);
+ld19 = 1 + la19 / lA19;
+lb0_19 = (1 + la19 * lA19) / ld19;
+lb1_19 = (-2 * lc19) / ld19;
+lb2_19 = (1 - la19 * lA19) / ld19;
+la1_19 = (-2 * lc19) / ld19;
+la2_19 = (1 - la19 / lA19) / ld19;
+lx1_19 = 0; lx2_19 = 0; ly1_19 = 0; ly2_19 = 0;
+
+// Left band 20: 450 Hz, -0.1 dB, Q 5
+lf20 = 450;
+lg20 = -0.1;
+lq20 = 5;
+lA20 = 10 ^ (lg20 / 40);
+lw20 = 2 * $pi * lf20 / srate;
+lc20 = cos(lw20);
+la20 = sin(lw20) / (2 * lq20);
+ld20 = 1 + la20 / lA20;
+lb0_20 = (1 + la20 * lA20) / ld20;
+lb1_20 = (-2 * lc20) / ld20;
+lb2_20 = (1 - la20 * lA20) / ld20;
+la1_20 = (-2 * lc20) / ld20;
+la2_20 = (1 - la20 / lA20) / ld20;
+lx1_20 = 0; lx2_20 = 0; ly1_20 = 0; ly2_20 = 0;
+
+// Left band 21: 350 Hz, -0.35 dB, Q 5
+lf21 = 350;
+lg21 = -0.35;
+lq21 = 5;
+lA21 = 10 ^ (lg21 / 40);
+lw21 = 2 * $pi * lf21 / srate;
+lc21 = cos(lw21);
+la21 = sin(lw21) / (2 * lq21);
+ld21 = 1 + la21 / lA21;
+lb0_21 = (1 + la21 * lA21) / ld21;
+lb1_21 = (-2 * lc21) / ld21;
+lb2_21 = (1 - la21 * lA21) / ld21;
+la1_21 = (-2 * lc21) / ld21;
+la2_21 = (1 - la21 / lA21) / ld21;
+lx1_21 = 0; lx2_21 = 0; ly1_21 = 0; ly2_21 = 0;
+
+// Left band 22: 250 Hz, -0.1 dB, Q 5
+lf22 = 250;
+lg22 = -0.1;
+lq22 = 5;
+lA22 = 10 ^ (lg22 / 40);
+lw22 = 2 * $pi * lf22 / srate;
+lc22 = cos(lw22);
+la22 = sin(lw22) / (2 * lq22);
+ld22 = 1 + la22 / lA22;
+lb0_22 = (1 + la22 * lA22) / ld22;
+lb1_22 = (-2 * lc22) / ld22;
+lb2_22 = (1 - la22 * lA22) / ld22;
+la1_22 = (-2 * lc22) / ld22;
+la2_22 = (1 - la22 / lA22) / ld22;
+lx1_22 = 0; lx2_22 = 0; ly1_22 = 0; ly2_22 = 0;
+
+// Left band 23: 150 Hz, 0 dB, Q 5
+lf23 = 150;
+lg23 = 0;
+lq23 = 5;
+lA23 = 10 ^ (lg23 / 40);
+lw23 = 2 * $pi * lf23 / srate;
+lc23 = cos(lw23);
+la23 = sin(lw23) / (2 * lq23);
+ld23 = 1 + la23 / lA23;
+lb0_23 = (1 + la23 * lA23) / ld23;
+lb1_23 = (-2 * lc23) / ld23;
+lb2_23 = (1 - la23 * lA23) / ld23;
+la1_23 = (-2 * lc23) / ld23;
+la2_23 = (1 - la23 / lA23) / ld23;
+lx1_23 = 0; lx2_23 = 0; ly1_23 = 0; ly2_23 = 0;
+
+// Left band 24: 50 Hz, 0 dB, Q 5
+lf24 = 50;
+lg24 = 0;
+lq24 = 5;
+lA24 = 10 ^ (lg24 / 40);
+lw24 = 2 * $pi * lf24 / srate;
+lc24 = cos(lw24);
+la24 = sin(lw24) / (2 * lq24);
+ld24 = 1 + la24 / lA24;
+lb0_24 = (1 + la24 * lA24) / ld24;
+lb1_24 = (-2 * lc24) / ld24;
+lb2_24 = (1 - la24 * lA24) / ld24;
+la1_24 = (-2 * lc24) / ld24;
+la2_24 = (1 - la24 / lA24) / ld24;
+lx1_24 = 0; lx2_24 = 0; ly1_24 = 0; ly2_24 = 0;
+
+// Right band 1: 13500 Hz, -1.3 dB, Q 5
+rf01 = 13500;
+rg01 = -1.3;
+rq01 = 5;
+rA01 = 10 ^ (rg01 / 40);
+rw01 = 2 * $pi * rf01 / srate;
+rc01 = cos(rw01);
+ra01 = sin(rw01) / (2 * rq01);
+rd01 = 1 + ra01 / rA01;
+rb0_01 = (1 + ra01 * rA01) / rd01;
+rb1_01 = (-2 * rc01) / rd01;
+rb2_01 = (1 - ra01 * rA01) / rd01;
+ra1_01 = (-2 * rc01) / rd01;
+ra2_01 = (1 - ra01 / rA01) / rd01;
+rx1_01 = 0; rx2_01 = 0; ry1_01 = 0; ry2_01 = 0;
+
+// Right band 2: 10500 Hz, 1.45 dB, Q 5
+rf02 = 10500;
+rg02 = 1.45;
+rq02 = 5;
+rA02 = 10 ^ (rg02 / 40);
+rw02 = 2 * $pi * rf02 / srate;
+rc02 = cos(rw02);
+ra02 = sin(rw02) / (2 * rq02);
+rd02 = 1 + ra02 / rA02;
+rb0_02 = (1 + ra02 * rA02) / rd02;
+rb1_02 = (-2 * rc02) / rd02;
+rb2_02 = (1 - ra02 * rA02) / rd02;
+ra1_02 = (-2 * rc02) / rd02;
+ra2_02 = (1 - ra02 / rA02) / rd02;
+rx1_02 = 0; rx2_02 = 0; ry1_02 = 0; ry2_02 = 0;
+
+// Right band 3: 8500 Hz, 0.65 dB, Q 5
+rf03 = 8500;
+rg03 = 0.65;
+rq03 = 5;
+rA03 = 10 ^ (rg03 / 40);
+rw03 = 2 * $pi * rf03 / srate;
+rc03 = cos(rw03);
+ra03 = sin(rw03) / (2 * rq03);
+rd03 = 1 + ra03 / rA03;
+rb0_03 = (1 + ra03 * rA03) / rd03;
+rb1_03 = (-2 * rc03) / rd03;
+rb2_03 = (1 - ra03 * rA03) / rd03;
+ra1_03 = (-2 * rc03) / rd03;
+ra2_03 = (1 - ra03 / rA03) / rd03;
+rx1_03 = 0; rx2_03 = 0; ry1_03 = 0; ry2_03 = 0;
+
+// Right band 4: 7000 Hz, 0 dB, Q 5
+rf04 = 7000;
+rg04 = 0;
+rq04 = 5;
+rA04 = 10 ^ (rg04 / 40);
+rw04 = 2 * $pi * rf04 / srate;
+rc04 = cos(rw04);
+ra04 = sin(rw04) / (2 * rq04);
+rd04 = 1 + ra04 / rA04;
+rb0_04 = (1 + ra04 * rA04) / rd04;
+rb1_04 = (-2 * rc04) / rd04;
+rb2_04 = (1 - ra04 * rA04) / rd04;
+ra1_04 = (-2 * rc04) / rd04;
+ra2_04 = (1 - ra04 / rA04) / rd04;
+rx1_04 = 0; rx2_04 = 0; ry1_04 = 0; ry2_04 = 0;
+
+// Right band 5: 5800 Hz, 0.45 dB, Q 5
+rf05 = 5800;
+rg05 = 0.45;
+rq05 = 5;
+rA05 = 10 ^ (rg05 / 40);
+rw05 = 2 * $pi * rf05 / srate;
+rc05 = cos(rw05);
+ra05 = sin(rw05) / (2 * rq05);
+rd05 = 1 + ra05 / rA05;
+rb0_05 = (1 + ra05 * rA05) / rd05;
+rb1_05 = (-2 * rc05) / rd05;
+rb2_05 = (1 - ra05 * rA05) / rd05;
+ra1_05 = (-2 * rc05) / rd05;
+ra2_05 = (1 - ra05 / rA05) / rd05;
+rx1_05 = 0; rx2_05 = 0; ry1_05 = 0; ry2_05 = 0;
+
+// Right band 6: 4800 Hz, 0.3 dB, Q 5
+rf06 = 4800;
+rg06 = 0.3;
+rq06 = 5;
+rA06 = 10 ^ (rg06 / 40);
+rw06 = 2 * $pi * rf06 / srate;
+rc06 = cos(rw06);
+ra06 = sin(rw06) / (2 * rq06);
+rd06 = 1 + ra06 / rA06;
+rb0_06 = (1 + ra06 * rA06) / rd06;
+rb1_06 = (-2 * rc06) / rd06;
+rb2_06 = (1 - ra06 * rA06) / rd06;
+ra1_06 = (-2 * rc06) / rd06;
+ra2_06 = (1 - ra06 / rA06) / rd06;
+rx1_06 = 0; rx2_06 = 0; ry1_06 = 0; ry2_06 = 0;
+
+// Right band 7: 4000 Hz, 0.8 dB, Q 5
+rf07 = 4000;
+rg07 = 0.8;
+rq07 = 5;
+rA07 = 10 ^ (rg07 / 40);
+rw07 = 2 * $pi * rf07 / srate;
+rc07 = cos(rw07);
+ra07 = sin(rw07) / (2 * rq07);
+rd07 = 1 + ra07 / rA07;
+rb0_07 = (1 + ra07 * rA07) / rd07;
+rb1_07 = (-2 * rc07) / rd07;
+rb2_07 = (1 - ra07 * rA07) / rd07;
+ra1_07 = (-2 * rc07) / rd07;
+ra2_07 = (1 - ra07 / rA07) / rd07;
+rx1_07 = 0; rx2_07 = 0; ry1_07 = 0; ry2_07 = 0;
+
+// Right band 8: 3400 Hz, 0.7 dB, Q 5
+rf08 = 3400;
+rg08 = 0.7;
+rq08 = 5;
+rA08 = 10 ^ (rg08 / 40);
+rw08 = 2 * $pi * rf08 / srate;
+rc08 = cos(rw08);
+ra08 = sin(rw08) / (2 * rq08);
+rd08 = 1 + ra08 / rA08;
+rb0_08 = (1 + ra08 * rA08) / rd08;
+rb1_08 = (-2 * rc08) / rd08;
+rb2_08 = (1 - ra08 * rA08) / rd08;
+ra1_08 = (-2 * rc08) / rd08;
+ra2_08 = (1 - ra08 / rA08) / rd08;
+rx1_08 = 0; rx2_08 = 0; ry1_08 = 0; ry2_08 = 0;
+
+// Right band 9: 2900 Hz, 0.15 dB, Q 5
+rf09 = 2900;
+rg09 = 0.15;
+rq09 = 5;
+rA09 = 10 ^ (rg09 / 40);
+rw09 = 2 * $pi * rf09 / srate;
+rc09 = cos(rw09);
+ra09 = sin(rw09) / (2 * rq09);
+rd09 = 1 + ra09 / rA09;
+rb0_09 = (1 + ra09 * rA09) / rd09;
+rb1_09 = (-2 * rc09) / rd09;
+rb2_09 = (1 - ra09 * rA09) / rd09;
+ra1_09 = (-2 * rc09) / rd09;
+ra2_09 = (1 - ra09 / rA09) / rd09;
+rx1_09 = 0; rx2_09 = 0; ry1_09 = 0; ry2_09 = 0;
+
+// Right band 10: 2500 Hz, -0.25 dB, Q 5
+rf10 = 2500;
+rg10 = -0.25;
+rq10 = 5;
+rA10 = 10 ^ (rg10 / 40);
+rw10 = 2 * $pi * rf10 / srate;
+rc10 = cos(rw10);
+ra10 = sin(rw10) / (2 * rq10);
+rd10 = 1 + ra10 / rA10;
+rb0_10 = (1 + ra10 * rA10) / rd10;
+rb1_10 = (-2 * rc10) / rd10;
+rb2_10 = (1 - ra10 * rA10) / rd10;
+ra1_10 = (-2 * rc10) / rd10;
+ra2_10 = (1 - ra10 / rA10) / rd10;
+rx1_10 = 0; rx2_10 = 0; ry1_10 = 0; ry2_10 = 0;
+
+// Right band 11: 2150 Hz, -0.7 dB, Q 5
+rf11 = 2150;
+rg11 = -0.7;
+rq11 = 5;
+rA11 = 10 ^ (rg11 / 40);
+rw11 = 2 * $pi * rf11 / srate;
+rc11 = cos(rw11);
+ra11 = sin(rw11) / (2 * rq11);
+rd11 = 1 + ra11 / rA11;
+rb0_11 = (1 + ra11 * rA11) / rd11;
+rb1_11 = (-2 * rc11) / rd11;
+rb2_11 = (1 - ra11 * rA11) / rd11;
+ra1_11 = (-2 * rc11) / rd11;
+ra2_11 = (1 - ra11 / rA11) / rd11;
+rx1_11 = 0; rx2_11 = 0; ry1_11 = 0; ry2_11 = 0;
+
+// Right band 12: 1850 Hz, -0.3 dB, Q 5
+rf12 = 1850;
+rg12 = -0.3;
+rq12 = 5;
+rA12 = 10 ^ (rg12 / 40);
+rw12 = 2 * $pi * rf12 / srate;
+rc12 = cos(rw12);
+ra12 = sin(rw12) / (2 * rq12);
+rd12 = 1 + ra12 / rA12;
+rb0_12 = (1 + ra12 * rA12) / rd12;
+rb1_12 = (-2 * rc12) / rd12;
+rb2_12 = (1 - ra12 * rA12) / rd12;
+ra1_12 = (-2 * rc12) / rd12;
+ra2_12 = (1 - ra12 / rA12) / rd12;
+rx1_12 = 0; rx2_12 = 0; ry1_12 = 0; ry2_12 = 0;
+
+// Right band 13: 1600 Hz, -0.15 dB, Q 5
+rf13 = 1600;
+rg13 = -0.15;
+rq13 = 5;
+rA13 = 10 ^ (rg13 / 40);
+rw13 = 2 * $pi * rf13 / srate;
+rc13 = cos(rw13);
+ra13 = sin(rw13) / (2 * rq13);
+rd13 = 1 + ra13 / rA13;
+rb0_13 = (1 + ra13 * rA13) / rd13;
+rb1_13 = (-2 * rc13) / rd13;
+rb2_13 = (1 - ra13 * rA13) / rd13;
+ra1_13 = (-2 * rc13) / rd13;
+ra2_13 = (1 - ra13 / rA13) / rd13;
+rx1_13 = 0; rx2_13 = 0; ry1_13 = 0; ry2_13 = 0;
+
+// Right band 14: 1370 Hz, -0.4 dB, Q 5
+rf14 = 1370;
+rg14 = -0.4;
+rq14 = 5;
+rA14 = 10 ^ (rg14 / 40);
+rw14 = 2 * $pi * rf14 / srate;
+rc14 = cos(rw14);
+ra14 = sin(rw14) / (2 * rq14);
+rd14 = 1 + ra14 / rA14;
+rb0_14 = (1 + ra14 * rA14) / rd14;
+rb1_14 = (-2 * rc14) / rd14;
+rb2_14 = (1 - ra14 * rA14) / rd14;
+ra1_14 = (-2 * rc14) / rd14;
+ra2_14 = (1 - ra14 / rA14) / rd14;
+rx1_14 = 0; rx2_14 = 0; ry1_14 = 0; ry2_14 = 0;
+
+// Right band 15: 1170 Hz, -0.15 dB, Q 5
+rf15 = 1170;
+rg15 = -0.15;
+rq15 = 5;
+rA15 = 10 ^ (rg15 / 40);
+rw15 = 2 * $pi * rf15 / srate;
+rc15 = cos(rw15);
+ra15 = sin(rw15) / (2 * rq15);
+rd15 = 1 + ra15 / rA15;
+rb0_15 = (1 + ra15 * rA15) / rd15;
+rb1_15 = (-2 * rc15) / rd15;
+rb2_15 = (1 - ra15 * rA15) / rd15;
+ra1_15 = (-2 * rc15) / rd15;
+ra2_15 = (1 - ra15 / rA15) / rd15;
+rx1_15 = 0; rx2_15 = 0; ry1_15 = 0; ry2_15 = 0;
+
+// Right band 16: 1000 Hz, -0.15 dB, Q 5
+rf16 = 1000;
+rg16 = -0.15;
+rq16 = 5;
+rA16 = 10 ^ (rg16 / 40);
+rw16 = 2 * $pi * rf16 / srate;
+rc16 = cos(rw16);
+ra16 = sin(rw16) / (2 * rq16);
+rd16 = 1 + ra16 / rA16;
+rb0_16 = (1 + ra16 * rA16) / rd16;
+rb1_16 = (-2 * rc16) / rd16;
+rb2_16 = (1 - ra16 * rA16) / rd16;
+ra1_16 = (-2 * rc16) / rd16;
+ra2_16 = (1 - ra16 / rA16) / rd16;
+rx1_16 = 0; rx2_16 = 0; ry1_16 = 0; ry2_16 = 0;
+
+// Right band 17: 840 Hz, -0.05 dB, Q 5
+rf17 = 840;
+rg17 = -0.05;
+rq17 = 5;
+rA17 = 10 ^ (rg17 / 40);
+rw17 = 2 * $pi * rf17 / srate;
+rc17 = cos(rw17);
+ra17 = sin(rw17) / (2 * rq17);
+rd17 = 1 + ra17 / rA17;
+rb0_17 = (1 + ra17 * rA17) / rd17;
+rb1_17 = (-2 * rc17) / rd17;
+rb2_17 = (1 - ra17 * rA17) / rd17;
+ra1_17 = (-2 * rc17) / rd17;
+ra2_17 = (1 - ra17 / rA17) / rd17;
+rx1_17 = 0; rx2_17 = 0; ry1_17 = 0; ry2_17 = 0;
+
+// Right band 18: 700 Hz, -0.1 dB, Q 5
+rf18 = 700;
+rg18 = -0.1;
+rq18 = 5;
+rA18 = 10 ^ (rg18 / 40);
+rw18 = 2 * $pi * rf18 / srate;
+rc18 = cos(rw18);
+ra18 = sin(rw18) / (2 * rq18);
+rd18 = 1 + ra18 / rA18;
+rb0_18 = (1 + ra18 * rA18) / rd18;
+rb1_18 = (-2 * rc18) / rd18;
+rb2_18 = (1 - ra18 * rA18) / rd18;
+ra1_18 = (-2 * rc18) / rd18;
+ra2_18 = (1 - ra18 / rA18) / rd18;
+rx1_18 = 0; rx2_18 = 0; ry1_18 = 0; ry2_18 = 0;
+
+// Right band 19: 570 Hz, 0 dB, Q 5
+rf19 = 570;
+rg19 = 0;
+rq19 = 5;
+rA19 = 10 ^ (rg19 / 40);
+rw19 = 2 * $pi * rf19 / srate;
+rc19 = cos(rw19);
+ra19 = sin(rw19) / (2 * rq19);
+rd19 = 1 + ra19 / rA19;
+rb0_19 = (1 + ra19 * rA19) / rd19;
+rb1_19 = (-2 * rc19) / rd19;
+rb2_19 = (1 - ra19 * rA19) / rd19;
+ra1_19 = (-2 * rc19) / rd19;
+ra2_19 = (1 - ra19 / rA19) / rd19;
+rx1_19 = 0; rx2_19 = 0; ry1_19 = 0; ry2_19 = 0;
+
+// Right band 20: 450 Hz, 0.1 dB, Q 5
+rf20 = 450;
+rg20 = 0.1;
+rq20 = 5;
+rA20 = 10 ^ (rg20 / 40);
+rw20 = 2 * $pi * rf20 / srate;
+rc20 = cos(rw20);
+ra20 = sin(rw20) / (2 * rq20);
+rd20 = 1 + ra20 / rA20;
+rb0_20 = (1 + ra20 * rA20) / rd20;
+rb1_20 = (-2 * rc20) / rd20;
+rb2_20 = (1 - ra20 * rA20) / rd20;
+ra1_20 = (-2 * rc20) / rd20;
+ra2_20 = (1 - ra20 / rA20) / rd20;
+rx1_20 = 0; rx2_20 = 0; ry1_20 = 0; ry2_20 = 0;
+
+// Right band 21: 350 Hz, 0.35 dB, Q 5
+rf21 = 350;
+rg21 = 0.35;
+rq21 = 5;
+rA21 = 10 ^ (rg21 / 40);
+rw21 = 2 * $pi * rf21 / srate;
+rc21 = cos(rw21);
+ra21 = sin(rw21) / (2 * rq21);
+rd21 = 1 + ra21 / rA21;
+rb0_21 = (1 + ra21 * rA21) / rd21;
+rb1_21 = (-2 * rc21) / rd21;
+rb2_21 = (1 - ra21 * rA21) / rd21;
+ra1_21 = (-2 * rc21) / rd21;
+ra2_21 = (1 - ra21 / rA21) / rd21;
+rx1_21 = 0; rx2_21 = 0; ry1_21 = 0; ry2_21 = 0;
+
+// Right band 22: 250 Hz, 0.1 dB, Q 5
+rf22 = 250;
+rg22 = 0.1;
+rq22 = 5;
+rA22 = 10 ^ (rg22 / 40);
+rw22 = 2 * $pi * rf22 / srate;
+rc22 = cos(rw22);
+ra22 = sin(rw22) / (2 * rq22);
+rd22 = 1 + ra22 / rA22;
+rb0_22 = (1 + ra22 * rA22) / rd22;
+rb1_22 = (-2 * rc22) / rd22;
+rb2_22 = (1 - ra22 * rA22) / rd22;
+ra1_22 = (-2 * rc22) / rd22;
+ra2_22 = (1 - ra22 / rA22) / rd22;
+rx1_22 = 0; rx2_22 = 0; ry1_22 = 0; ry2_22 = 0;
+
+// Right band 23: 150 Hz, 0 dB, Q 5
+rf23 = 150;
+rg23 = 0;
+rq23 = 5;
+rA23 = 10 ^ (rg23 / 40);
+rw23 = 2 * $pi * rf23 / srate;
+rc23 = cos(rw23);
+ra23 = sin(rw23) / (2 * rq23);
+rd23 = 1 + ra23 / rA23;
+rb0_23 = (1 + ra23 * rA23) / rd23;
+rb1_23 = (-2 * rc23) / rd23;
+rb2_23 = (1 - ra23 * rA23) / rd23;
+ra1_23 = (-2 * rc23) / rd23;
+ra2_23 = (1 - ra23 / rA23) / rd23;
+rx1_23 = 0; rx2_23 = 0; ry1_23 = 0; ry2_23 = 0;
+
+// Right band 24: 50 Hz, 0 dB, Q 5
+rf24 = 50;
+rg24 = 0;
+rq24 = 5;
+rA24 = 10 ^ (rg24 / 40);
+rw24 = 2 * $pi * rf24 / srate;
+rc24 = cos(rw24);
+ra24 = sin(rw24) / (2 * rq24);
+rd24 = 1 + ra24 / rA24;
+rb0_24 = (1 + ra24 * rA24) / rd24;
+rb1_24 = (-2 * rc24) / rd24;
+rb2_24 = (1 - ra24 * rA24) / rd24;
+ra1_24 = (-2 * rc24) / rd24;
+ra2_24 = (1 - ra24 / rA24) / rd24;
+rx1_24 = 0; rx2_24 = 0; ry1_24 = 0; ry2_24 = 0;
+
+@sample
+vl = spl0;
+vln = lb0_01 * vl + lb1_01 * lx1_01 + lb2_01 * lx2_01 - la1_01 * ly1_01 - la2_01 * ly2_01;
+lx2_01 = lx1_01; lx1_01 = vl; ly2_01 = ly1_01; ly1_01 = vln;
+vl = vln;
+vln = lb0_02 * vl + lb1_02 * lx1_02 + lb2_02 * lx2_02 - la1_02 * ly1_02 - la2_02 * ly2_02;
+lx2_02 = lx1_02; lx1_02 = vl; ly2_02 = ly1_02; ly1_02 = vln;
+vl = vln;
+vln = lb0_03 * vl + lb1_03 * lx1_03 + lb2_03 * lx2_03 - la1_03 * ly1_03 - la2_03 * ly2_03;
+lx2_03 = lx1_03; lx1_03 = vl; ly2_03 = ly1_03; ly1_03 = vln;
+vl = vln;
+vln = lb0_04 * vl + lb1_04 * lx1_04 + lb2_04 * lx2_04 - la1_04 * ly1_04 - la2_04 * ly2_04;
+lx2_04 = lx1_04; lx1_04 = vl; ly2_04 = ly1_04; ly1_04 = vln;
+vl = vln;
+vln = lb0_05 * vl + lb1_05 * lx1_05 + lb2_05 * lx2_05 - la1_05 * ly1_05 - la2_05 * ly2_05;
+lx2_05 = lx1_05; lx1_05 = vl; ly2_05 = ly1_05; ly1_05 = vln;
+vl = vln;
+vln = lb0_06 * vl + lb1_06 * lx1_06 + lb2_06 * lx2_06 - la1_06 * ly1_06 - la2_06 * ly2_06;
+lx2_06 = lx1_06; lx1_06 = vl; ly2_06 = ly1_06; ly1_06 = vln;
+vl = vln;
+vln = lb0_07 * vl + lb1_07 * lx1_07 + lb2_07 * lx2_07 - la1_07 * ly1_07 - la2_07 * ly2_07;
+lx2_07 = lx1_07; lx1_07 = vl; ly2_07 = ly1_07; ly1_07 = vln;
+vl = vln;
+vln = lb0_08 * vl + lb1_08 * lx1_08 + lb2_08 * lx2_08 - la1_08 * ly1_08 - la2_08 * ly2_08;
+lx2_08 = lx1_08; lx1_08 = vl; ly2_08 = ly1_08; ly1_08 = vln;
+vl = vln;
+vln = lb0_09 * vl + lb1_09 * lx1_09 + lb2_09 * lx2_09 - la1_09 * ly1_09 - la2_09 * ly2_09;
+lx2_09 = lx1_09; lx1_09 = vl; ly2_09 = ly1_09; ly1_09 = vln;
+vl = vln;
+vln = lb0_10 * vl + lb1_10 * lx1_10 + lb2_10 * lx2_10 - la1_10 * ly1_10 - la2_10 * ly2_10;
+lx2_10 = lx1_10; lx1_10 = vl; ly2_10 = ly1_10; ly1_10 = vln;
+vl = vln;
+vln = lb0_11 * vl + lb1_11 * lx1_11 + lb2_11 * lx2_11 - la1_11 * ly1_11 - la2_11 * ly2_11;
+lx2_11 = lx1_11; lx1_11 = vl; ly2_11 = ly1_11; ly1_11 = vln;
+vl = vln;
+vln = lb0_12 * vl + lb1_12 * lx1_12 + lb2_12 * lx2_12 - la1_12 * ly1_12 - la2_12 * ly2_12;
+lx2_12 = lx1_12; lx1_12 = vl; ly2_12 = ly1_12; ly1_12 = vln;
+vl = vln;
+vln = lb0_13 * vl + lb1_13 * lx1_13 + lb2_13 * lx2_13 - la1_13 * ly1_13 - la2_13 * ly2_13;
+lx2_13 = lx1_13; lx1_13 = vl; ly2_13 = ly1_13; ly1_13 = vln;
+vl = vln;
+vln = lb0_14 * vl + lb1_14 * lx1_14 + lb2_14 * lx2_14 - la1_14 * ly1_14 - la2_14 * ly2_14;
+lx2_14 = lx1_14; lx1_14 = vl; ly2_14 = ly1_14; ly1_14 = vln;
+vl = vln;
+vln = lb0_15 * vl + lb1_15 * lx1_15 + lb2_15 * lx2_15 - la1_15 * ly1_15 - la2_15 * ly2_15;
+lx2_15 = lx1_15; lx1_15 = vl; ly2_15 = ly1_15; ly1_15 = vln;
+vl = vln;
+vln = lb0_16 * vl + lb1_16 * lx1_16 + lb2_16 * lx2_16 - la1_16 * ly1_16 - la2_16 * ly2_16;
+lx2_16 = lx1_16; lx1_16 = vl; ly2_16 = ly1_16; ly1_16 = vln;
+vl = vln;
+vln = lb0_17 * vl + lb1_17 * lx1_17 + lb2_17 * lx2_17 - la1_17 * ly1_17 - la2_17 * ly2_17;
+lx2_17 = lx1_17; lx1_17 = vl; ly2_17 = ly1_17; ly1_17 = vln;
+vl = vln;
+vln = lb0_18 * vl + lb1_18 * lx1_18 + lb2_18 * lx2_18 - la1_18 * ly1_18 - la2_18 * ly2_18;
+lx2_18 = lx1_18; lx1_18 = vl; ly2_18 = ly1_18; ly1_18 = vln;
+vl = vln;
+vln = lb0_19 * vl + lb1_19 * lx1_19 + lb2_19 * lx2_19 - la1_19 * ly1_19 - la2_19 * ly2_19;
+lx2_19 = lx1_19; lx1_19 = vl; ly2_19 = ly1_19; ly1_19 = vln;
+vl = vln;
+vln = lb0_20 * vl + lb1_20 * lx1_20 + lb2_20 * lx2_20 - la1_20 * ly1_20 - la2_20 * ly2_20;
+lx2_20 = lx1_20; lx1_20 = vl; ly2_20 = ly1_20; ly1_20 = vln;
+vl = vln;
+vln = lb0_21 * vl + lb1_21 * lx1_21 + lb2_21 * lx2_21 - la1_21 * ly1_21 - la2_21 * ly2_21;
+lx2_21 = lx1_21; lx1_21 = vl; ly2_21 = ly1_21; ly1_21 = vln;
+vl = vln;
+vln = lb0_22 * vl + lb1_22 * lx1_22 + lb2_22 * lx2_22 - la1_22 * ly1_22 - la2_22 * ly2_22;
+lx2_22 = lx1_22; lx1_22 = vl; ly2_22 = ly1_22; ly1_22 = vln;
+vl = vln;
+vln = lb0_23 * vl + lb1_23 * lx1_23 + lb2_23 * lx2_23 - la1_23 * ly1_23 - la2_23 * ly2_23;
+lx2_23 = lx1_23; lx1_23 = vl; ly2_23 = ly1_23; ly1_23 = vln;
+vl = vln;
+vln = lb0_24 * vl + lb1_24 * lx1_24 + lb2_24 * lx2_24 - la1_24 * ly1_24 - la2_24 * ly2_24;
+lx2_24 = lx1_24; lx1_24 = vl; ly2_24 = ly1_24; ly1_24 = vln;
+vl = vln;
+spl0 = vl * gain_l;
+
+vr = spl1;
+vrn = rb0_01 * vr + rb1_01 * rx1_01 + rb2_01 * rx2_01 - ra1_01 * ry1_01 - ra2_01 * ry2_01;
+rx2_01 = rx1_01; rx1_01 = vr; ry2_01 = ry1_01; ry1_01 = vrn;
+vr = vrn;
+vrn = rb0_02 * vr + rb1_02 * rx1_02 + rb2_02 * rx2_02 - ra1_02 * ry1_02 - ra2_02 * ry2_02;
+rx2_02 = rx1_02; rx1_02 = vr; ry2_02 = ry1_02; ry1_02 = vrn;
+vr = vrn;
+vrn = rb0_03 * vr + rb1_03 * rx1_03 + rb2_03 * rx2_03 - ra1_03 * ry1_03 - ra2_03 * ry2_03;
+rx2_03 = rx1_03; rx1_03 = vr; ry2_03 = ry1_03; ry1_03 = vrn;
+vr = vrn;
+vrn = rb0_04 * vr + rb1_04 * rx1_04 + rb2_04 * rx2_04 - ra1_04 * ry1_04 - ra2_04 * ry2_04;
+rx2_04 = rx1_04; rx1_04 = vr; ry2_04 = ry1_04; ry1_04 = vrn;
+vr = vrn;
+vrn = rb0_05 * vr + rb1_05 * rx1_05 + rb2_05 * rx2_05 - ra1_05 * ry1_05 - ra2_05 * ry2_05;
+rx2_05 = rx1_05; rx1_05 = vr; ry2_05 = ry1_05; ry1_05 = vrn;
+vr = vrn;
+vrn = rb0_06 * vr + rb1_06 * rx1_06 + rb2_06 * rx2_06 - ra1_06 * ry1_06 - ra2_06 * ry2_06;
+rx2_06 = rx1_06; rx1_06 = vr; ry2_06 = ry1_06; ry1_06 = vrn;
+vr = vrn;
+vrn = rb0_07 * vr + rb1_07 * rx1_07 + rb2_07 * rx2_07 - ra1_07 * ry1_07 - ra2_07 * ry2_07;
+rx2_07 = rx1_07; rx1_07 = vr; ry2_07 = ry1_07; ry1_07 = vrn;
+vr = vrn;
+vrn = rb0_08 * vr + rb1_08 * rx1_08 + rb2_08 * rx2_08 - ra1_08 * ry1_08 - ra2_08 * ry2_08;
+rx2_08 = rx1_08; rx1_08 = vr; ry2_08 = ry1_08; ry1_08 = vrn;
+vr = vrn;
+vrn = rb0_09 * vr + rb1_09 * rx1_09 + rb2_09 * rx2_09 - ra1_09 * ry1_09 - ra2_09 * ry2_09;
+rx2_09 = rx1_09; rx1_09 = vr; ry2_09 = ry1_09; ry1_09 = vrn;
+vr = vrn;
+vrn = rb0_10 * vr + rb1_10 * rx1_10 + rb2_10 * rx2_10 - ra1_10 * ry1_10 - ra2_10 * ry2_10;
+rx2_10 = rx1_10; rx1_10 = vr; ry2_10 = ry1_10; ry1_10 = vrn;
+vr = vrn;
+vrn = rb0_11 * vr + rb1_11 * rx1_11 + rb2_11 * rx2_11 - ra1_11 * ry1_11 - ra2_11 * ry2_11;
+rx2_11 = rx1_11; rx1_11 = vr; ry2_11 = ry1_11; ry1_11 = vrn;
+vr = vrn;
+vrn = rb0_12 * vr + rb1_12 * rx1_12 + rb2_12 * rx2_12 - ra1_12 * ry1_12 - ra2_12 * ry2_12;
+rx2_12 = rx1_12; rx1_12 = vr; ry2_12 = ry1_12; ry1_12 = vrn;
+vr = vrn;
+vrn = rb0_13 * vr + rb1_13 * rx1_13 + rb2_13 * rx2_13 - ra1_13 * ry1_13 - ra2_13 * ry2_13;
+rx2_13 = rx1_13; rx1_13 = vr; ry2_13 = ry1_13; ry1_13 = vrn;
+vr = vrn;
+vrn = rb0_14 * vr + rb1_14 * rx1_14 + rb2_14 * rx2_14 - ra1_14 * ry1_14 - ra2_14 * ry2_14;
+rx2_14 = rx1_14; rx1_14 = vr; ry2_14 = ry1_14; ry1_14 = vrn;
+vr = vrn;
+vrn = rb0_15 * vr + rb1_15 * rx1_15 + rb2_15 * rx2_15 - ra1_15 * ry1_15 - ra2_15 * ry2_15;
+rx2_15 = rx1_15; rx1_15 = vr; ry2_15 = ry1_15; ry1_15 = vrn;
+vr = vrn;
+vrn = rb0_16 * vr + rb1_16 * rx1_16 + rb2_16 * rx2_16 - ra1_16 * ry1_16 - ra2_16 * ry2_16;
+rx2_16 = rx1_16; rx1_16 = vr; ry2_16 = ry1_16; ry1_16 = vrn;
+vr = vrn;
+vrn = rb0_17 * vr + rb1_17 * rx1_17 + rb2_17 * rx2_17 - ra1_17 * ry1_17 - ra2_17 * ry2_17;
+rx2_17 = rx1_17; rx1_17 = vr; ry2_17 = ry1_17; ry1_17 = vrn;
+vr = vrn;
+vrn = rb0_18 * vr + rb1_18 * rx1_18 + rb2_18 * rx2_18 - ra1_18 * ry1_18 - ra2_18 * ry2_18;
+rx2_18 = rx1_18; rx1_18 = vr; ry2_18 = ry1_18; ry1_18 = vrn;
+vr = vrn;
+vrn = rb0_19 * vr + rb1_19 * rx1_19 + rb2_19 * rx2_19 - ra1_19 * ry1_19 - ra2_19 * ry2_19;
+rx2_19 = rx1_19; rx1_19 = vr; ry2_19 = ry1_19; ry1_19 = vrn;
+vr = vrn;
+vrn = rb0_20 * vr + rb1_20 * rx1_20 + rb2_20 * rx2_20 - ra1_20 * ry1_20 - ra2_20 * ry2_20;
+rx2_20 = rx1_20; rx1_20 = vr; ry2_20 = ry1_20; ry1_20 = vrn;
+vr = vrn;
+vrn = rb0_21 * vr + rb1_21 * rx1_21 + rb2_21 * rx2_21 - ra1_21 * ry1_21 - ra2_21 * ry2_21;
+rx2_21 = rx1_21; rx1_21 = vr; ry2_21 = ry1_21; ry1_21 = vrn;
+vr = vrn;
+vrn = rb0_22 * vr + rb1_22 * rx1_22 + rb2_22 * rx2_22 - ra1_22 * ry1_22 - ra2_22 * ry2_22;
+rx2_22 = rx1_22; rx1_22 = vr; ry2_22 = ry1_22; ry1_22 = vrn;
+vr = vrn;
+vrn = rb0_23 * vr + rb1_23 * rx1_23 + rb2_23 * rx2_23 - ra1_23 * ry1_23 - ra2_23 * ry2_23;
+rx2_23 = rx1_23; rx1_23 = vr; ry2_23 = ry1_23; ry1_23 = vrn;
+vr = vrn;
+vrn = rb0_24 * vr + rb1_24 * rx1_24 + rb2_24 * rx2_24 - ra1_24 * ry1_24 - ra2_24 * ry2_24;
+rx2_24 = rx1_24; rx1_24 = vr; ry2_24 = ry1_24; ry1_24 = vrn;
+vr = vrn;
+spl1 = vr * gain_r;
