@@ -3,6 +3,12 @@ import os
 import re
 import subprocess
 import time
+import shutil
+import stat
+import tempfile
+import zipfile
+from pathlib import PurePosixPath
+from urllib.request import Request, urlopen
 from EelParser import EELParser
 from ddc import VdcDbHandler
 from extendedsettings import ExtendedSettings
@@ -353,6 +359,111 @@ class Plugin:
     async def get_vdc_db_selections(self):
         return OnDisk.user.vdc_db_selections.settings
         
+
+    # general-frontend-call
+    async def update_testing_build(self):
+        """Install the latest DeckSP testing ZIP published by this fork's workflow."""
+        release_url = 'https://api.github.com/repos/Ultrasaur/DeckSP/releases/tags/testing'
+        max_archive_size = 50 * 1024 * 1024
+
+        try:
+            request = Request(
+                release_url,
+                headers={
+                    'Accept': 'application/vnd.github+json',
+                    'X-GitHub-Api-Version': '2022-11-28',
+                    'User-Agent': 'DeckSP-testing-updater'
+                }
+            )
+            with urlopen(request, timeout=30) as response:
+                release = json.loads(response.read().decode('utf-8'))
+
+            if release.get('tag_name') != 'testing' or not release.get('prerelease'):
+                raise RuntimeError('The testing release metadata is not valid.')
+
+            asset = next((item for item in release.get('assets', []) if item.get('name') == 'DeckSP.zip'), None)
+            if asset is None:
+                raise RuntimeError('DeckSP.zip was not found in the testing release.')
+            if asset.get('size', 0) > max_archive_size:
+                raise RuntimeError('The update archive is unexpectedly large.')
+
+            download_request = Request(
+                asset['browser_download_url'],
+                headers={'User-Agent': 'DeckSP-testing-updater'}
+            )
+            with urlopen(download_request, timeout=60) as response:
+                archive_data = response.read(max_archive_size + 1)
+            if len(archive_data) > max_archive_size:
+                raise RuntimeError('The downloaded update archive exceeds the size limit.')
+
+            with tempfile.TemporaryDirectory(prefix='decksp-update-') as temp_dir:
+                archive_path = os.path.join(temp_dir, 'DeckSP.zip')
+                staging_parent = os.path.join(temp_dir, 'staging')
+                staging_root = os.path.join(staging_parent, 'DeckSP')
+                os.makedirs(staging_root)
+
+                with open(archive_path, 'wb') as archive_file:
+                    archive_file.write(archive_data)
+
+                with zipfile.ZipFile(archive_path, 'r') as archive:
+                    for info in archive.infolist():
+                        member_path = PurePosixPath(info.filename)
+                        if member_path.is_absolute() or '..' in member_path.parts or not member_path.parts or member_path.parts[0] != 'DeckSP':
+                            raise RuntimeError('The update archive contains an unsafe path.')
+
+                        unix_mode = info.external_attr >> 16
+                        if stat.S_ISLNK(unix_mode):
+                            raise RuntimeError('The update archive contains a symbolic link.')
+
+                        relative_parts = member_path.parts[1:]
+                        if not relative_parts:
+                            continue
+                        destination = os.path.join(staging_parent, *member_path.parts)
+                        if info.is_dir():
+                            os.makedirs(destination, exist_ok=True)
+                            continue
+
+                        os.makedirs(os.path.dirname(destination), exist_ok=True)
+                        with archive.open(info, 'r') as source, open(destination, 'wb') as target:
+                            shutil.copyfileobj(source, target)
+
+                metadata_path = os.path.join(staging_root, 'plugin.json')
+                frontend_path = os.path.join(staging_root, 'dist', 'index.js')
+                backend_path = os.path.join(staging_root, 'main.py')
+                if not all(os.path.isfile(path) for path in (metadata_path, frontend_path, backend_path)):
+                    raise RuntimeError('The archive is missing required Decky plugin files.')
+
+                with open(metadata_path, 'r', encoding='utf-8') as metadata_file:
+                    metadata = json.load(metadata_file)
+                if metadata.get('name') != 'DeckSP':
+                    raise RuntimeError('The downloaded archive is not the DeckSP plugin.')
+
+                plugin_dir = decky.DECKY_PLUGIN_DIR
+                backup_dir = os.path.join(temp_dir, 'backup')
+                shutil.copytree(plugin_dir, backup_dir, symlinks=True)
+
+                try:
+                    for entry in os.listdir(staging_root):
+                        source_path = os.path.join(staging_root, entry)
+                        destination_path = os.path.join(plugin_dir, entry)
+                        if os.path.isdir(source_path):
+                            shutil.copytree(source_path, destination_path, dirs_exist_ok=True)
+                        else:
+                            shutil.copy2(source_path, destination_path)
+                except Exception:
+                    shutil.copytree(backup_dir, plugin_dir, dirs_exist_ok=True, symlinks=True)
+                    raise
+
+            log.info('DeckSP testing build installed. Restart Decky Loader to load the updated plugin.')
+            return {
+                'updated': True,
+                'version': release.get('tag_name', 'testing'),
+                'restart_required': True
+            }
+        except Exception as e:
+            log.exception('Failed to install DeckSP testing update')
+            return wrap_error(f'DeckSP update failed: {e}')
+
     # general-frontend-call
     async def get_static_data(self):
         return { 'vdcDb': self.vdc_handler.get_frontend_db(), 'userMap': OnDisk.shared.user_map.settings }
