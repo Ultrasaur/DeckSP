@@ -5,14 +5,14 @@
 desc: Sony Inzone H6 Air
 author: Ultrasaur / DeckSP
 
-preamp_l:-0.9<-12,12,0.1>Left preamp (dB)
-preamp_r:-0.3<-12,12,0.1>Right preamp (dB)
+preamp:-0.9<-12,12,0.1>Global preamp (dB)
+left_offset:-0.3<-12,12,0.1>Additional left-channel preamp (dB)
 
 @init
-preamp_l = -0.9;
-preamp_r = -0.3;
-gain_l = 10 ^ (preamp_l / 20);
-gain_r = 10 ^ (preamp_r / 20);
+preamp = -0.9;
+left_offset = -0.3;
+gain_l = 10 ^ ((preamp + left_offset) / 20);
+gain_r = 10 ^ (preamp / 20);
 
 // Left band 1: 13500 Hz, 1.3 dB, Q 5
 lf01 = 13500;
