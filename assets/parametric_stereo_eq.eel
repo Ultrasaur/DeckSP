@@ -1,4 +1,4 @@
-desc: Parametric Stereo EQ - Prototype
+// Managed by DeckSP. This file is refreshed when DeckSP initializes a user.\ndesc: Parametric Stereo EQ - Prototype
 author: Ultrasaur / DeckSP
 
 left_freq:1000<20,20000,1>Left frequency (Hz)
