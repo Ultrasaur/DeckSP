@@ -663,14 +663,14 @@ class Plugin:
                 raise RuntimeError('The stable release metadata is not valid.')
             asset = next((item for item in release.get('assets', []) if item.get('name') == 'DeckSP.zip'), None)
             if asset is None or not asset.get('browser_download_url'):
-                raise RuntimeError('DeckSP.zip was not found in the testing release.')
+                raise RuntimeError('DeckSP.zip was not found in the stable release.')
             if asset.get('size', 0) > max_archive_size:
                 raise RuntimeError('The update archive is unexpectedly large.')
 
             stage = 'downloading DeckSP.zip'
             download_request = Request(
                 asset['browser_download_url'],
-                headers={'User-Agent': 'DeckSP-testing-updater', 'Accept': 'application/octet-stream'}
+                headers={'User-Agent': 'DeckSP-stable-updater', 'Accept': 'application/octet-stream'}
             )
             with urlopen(download_request, timeout=90) as response:
                 archive_data = response.read(max_archive_size + 1)
