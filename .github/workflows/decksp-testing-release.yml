@@ -1,0 +1,77 @@
+name: Build DeckSP testing release
+
+on:
+  push:
+    branches:
+      - feature/parametric-stereo-eq
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: decksp-testing-release
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and publish Decky plugin
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+          run_install: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build frontend
+        run: pnpm build
+
+      - name: Assemble Decky plugin archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          package_dir="$RUNNER_TEMP/decksp-package"
+          rm -rf "$package_dir"
+          mkdir -p "$package_dir"
+
+          cp plugin.json main.py "$package_dir/"
+          cp -R dist py_modules defaults assets "$package_dir/"
+
+          # The repository's resources entry is a symlink to defaults/resources.
+          # Copy the actual files so the installed plugin receives a normal directory.
+          mkdir -p "$package_dir/resources"
+          cp -R defaults/resources/. "$package_dir/resources/"
+
+          (cd "$package_dir" && zip -qr "$GITHUB_WORKSPACE/DeckSP.zip" .)
+          unzip -l DeckSP.zip
+
+      - name: Publish or update testing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view testing >/dev/null 2>&1; then
+            gh release upload testing DeckSP.zip --clobber
+            gh release edit testing \
+              --title "DeckSP testing build" \
+              --notes "Automatically built from feature/parametric-stereo-eq. This is a testing build, not a stable release."
+          else
+            gh release create testing DeckSP.zip \
+              --target "$GITHUB_SHA" \
+              --prerelease \
+              --title "DeckSP testing build" \
+              --notes "Automatically built from feature/parametric-stereo-eq. This is a testing build, not a stable release."
+          fi
