@@ -173,11 +173,24 @@ class Plugin:
 
     # general-frontend-call
     async def get_eq_script_diagnostics(self):
-        source = os.path.join(decky.DECKY_PLUGIN_DIR, 'assets', 'parametric_stereo_eq_8_controls.eel')
-        destination = os.path.join(
-            os.path.expanduser('~/.var/app/me.timschneeberger.jdsp4linux/config/jamesdsp/liveprog'),
-            'DeckSP_Default_EQ.eel'
+        active_profile = OnDisk.user.settings.getSetting('activeEqProfile') or 'Default'
+        try:
+            source = self._eq_profile_path(active_profile)
+        except Exception:
+            active_profile = 'Default'
+            source = self._eq_profile_path('Default')
+
+        liveprog_file_result = self.jdsp.get('liveprog_file')
+        liveprog_enable_result = self.jdsp.get('liveprog_enable')
+        liveprog_file_error = JdspProxy.has_error(liveprog_file_result)
+        liveprog_enable_error = JdspProxy.has_error(liveprog_enable_result)
+        liveprog_file = None if liveprog_file_error else (JdspProxy.unwrap(liveprog_file_result) or '').strip()
+        liveprog_enable = None if liveprog_enable_error else (JdspProxy.unwrap(liveprog_enable_result) or '').strip()
+        destination = liveprog_file or os.path.join(
+            self._liveprog_dir(),
+            'DeckSP_Default_EQ.eel' if active_profile == 'Default' else active_profile + '.eel'
         )
+
         source_info = self._eq_script_file_info(source)
         destination_info = self._eq_script_file_info(destination)
         same_content = (
@@ -193,14 +206,9 @@ class Plugin:
             status = 'ok'
         else:
             status = 'content_mismatch'
-        liveprog_file_result = self.jdsp.get('liveprog_file')
-        liveprog_enable_result = self.jdsp.get('liveprog_enable')
-        liveprog_file_error = JdspProxy.has_error(liveprog_file_result)
-        liveprog_enable_error = JdspProxy.has_error(liveprog_enable_result)
-        liveprog_file = None if liveprog_file_error else (JdspProxy.unwrap(liveprog_file_result) or '').strip()
-        liveprog_enable = None if liveprog_enable_error else (JdspProxy.unwrap(liveprog_enable_result) or '').strip()
         result = {
             'build_id': DECKSP_BUILD_ID,
+            'active_profile': active_profile,
             'plugin_dir': decky.DECKY_PLUGIN_DIR,
             'source': source_info,
             'destination': destination_info,
