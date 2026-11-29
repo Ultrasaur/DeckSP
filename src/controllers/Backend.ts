@@ -65,7 +65,7 @@ export type PluginMethodResponse<Method extends PluginMethod> =
     Method extends PluginGetEELParamsAndDescMethod ? EELData :
     Method extends PluginGetVdcDbSelectionsMethod ? { [presetName: string]: string } :
     Method extends PluginUpdateTestingBuildMethod ? { updated: boolean, version: string, restart_required: boolean } :
-    Method extends PluginGetEqScriptDiagnosticsMethod ? { build_id: string, plugin_dir: string, source: { path: string, exists: boolean, size?: number, modified?: string, sha256?: string, error?: string }, destination: { path: string, exists: boolean, size?: number, modified?: string, sha256?: string, error?: string }, same_content: boolean, status: string } :
+    Method extends PluginGetEqScriptDiagnosticsMethod ? { build_id: string, plugin_dir: string, source: { path: string, exists: boolean, size?: number, modified?: string, sha256?: string, error?: string }, destination: { path: string, exists: boolean, size?: number, modified?: string, sha256?: string, error?: string }, same_content: boolean, status: string, liveprog_file: string | null, liveprog_enable: string | null, liveprog_file_error: string | null, liveprog_enable_error: string | null } :
     never;
 
 interface PluginMethodError {
