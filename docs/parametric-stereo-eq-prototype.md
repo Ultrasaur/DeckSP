@@ -35,7 +35,7 @@ If there is still no audible left/right difference, verify that the selected Liv
 
 ## Loading the prototype
 
-Copy `parametric_stereo_eq.eel` to a location readable by JamesDSP on Steam Deck, then select that file in DeckSP's existing **Liveprog** script selector and enable Liveprog. Do not disable or overwrite another DSP profile unless you have recorded its current settings.
+DeckSP automatically installs the bundled script as `DeckSP_Parametric_Stereo_EQ.eel` in JamesDSP's Liveprog directory when the plugin initializes your user. In the **EEL Effect Script** section, open the script selector and choose `DeckSP_Parametric_Stereo_EQ.eel`, then enable Liveprog. No manual file copying is required. The managed file is refreshed from the installed DeckSP build when DeckSP initializes; your other EEL scripts are left untouched. Do not disable or overwrite another DSP profile unless you have recorded its current settings.
 
 The script is an experimental prototype. It has not yet been validated on a physical Steam Deck, and changing EEL parameters may cause JamesDSP to reload the script. Do not treat the current version as a production-ready editor or as proof of click-free live updates.
 
