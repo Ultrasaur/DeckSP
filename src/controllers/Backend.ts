@@ -20,6 +20,7 @@ export type PluginGetEELParamsAndDescMethod = 'get_eel_params_and_desc';
 export type PluginSetEELParamMethod = 'set_eel_param';
 export type PluginResetEELParamsMethod = 'reset_eel_params';
 export type PluginGetVdcDbSelectionsMethod = 'get_vdc_db_selections';
+export type PluginUpdateTestingBuildMethod = 'update_testing_build';
 export type PluginSetVdcDbSelectionMethod = 'set_vdc_db_selection';
 
 
@@ -42,7 +43,7 @@ export type PluginMethod =
 
 export type PluginMethodArgs<Method extends PluginMethod> =
     Method extends PluginInitUserMethod ? [userId: string, accountName: string, personaName: string] :
-    Method extends PluginStartJDSPMethod | PluginKillJDSPMethod | PluginRelinkPW | PluginFlatpakRepairMethod | PluginResetEELParamsMethod | PluginGetStaticDataMethod | PluginGetVdcDbSelectionsMethod ? [] :
+    Method extends PluginStartJDSPMethod | PluginKillJDSPMethod | PluginRelinkPW | PluginFlatpakRepairMethod | PluginResetEELParamsMethod | PluginGetStaticDataMethod | PluginGetVdcDbSelectionsMethod | PluginUpdateTestingBuildMethod ? [] :
     Method extends PluginSetSettingMethod ? [settings: Partial<PluginSettings>] :
     Method extends PluginSetAppWatchMethod ? [appId: string, watch: boolean] :
     Method extends PluginInitProfilesMethod ? [globalPreset: string, userId: string] :
@@ -60,6 +61,7 @@ export type PluginMethodResponse<Method extends PluginMethod> =
     Method extends PluginInitProfilesMethod ? { manualPreset: string, allPresets: string, watchedGames: { [appId: string]: boolean }, manuallyApply: boolean } :
     Method extends PluginGetEELParamsAndDescMethod ? EELData :
     Method extends PluginGetVdcDbSelectionsMethod ? { [presetName: string]: string } :
+    Method extends PluginUpdateTestingBuildMethod ? { updated: boolean, version: string, restart_required: boolean } :
     never;
 
 interface PluginMethodError {
@@ -182,6 +184,9 @@ export class Backend {
     }
     static async resetEELParams() {
         return await this.callPlugin('reset_eel_params');
+    }
+    static async updateTestingBuild() {
+        return await this.callPlugin('update_testing_build');
     }
     static async getStaticData() {
         return await this.callPlugin('get_static_data');
