@@ -447,7 +447,7 @@ class Plugin:
 
     # general-frontend-call
     async def update_testing_build(self):
-        """Download, validate and atomically install the latest testing build."""
+        """Download, validate and safely update writable plugin files in place."""
         release_url = 'https://api.github.com/repos/Ultrasaur/DeckSP/releases/tags/testing'
         max_archive_size = 50 * 1024 * 1024
         stage = 'reading GitHub release information'
@@ -495,21 +495,26 @@ class Plugin:
             plugin_dir = os.path.realpath(decky.DECKY_PLUGIN_DIR)
             if not os.path.isdir(plugin_dir):
                 raise RuntimeError(f'Installed plugin directory does not exist: {plugin_dir}')
-            plugin_parent = os.path.dirname(plugin_dir)
 
-            # Keep the workspace beside the plugin so directory renames stay on one filesystem.
-            stage = 'preparing update beside installed plugin'
-            with tempfile.TemporaryDirectory(prefix='.DeckSP-update-', dir=plugin_parent) as temp_dir:
+            # Decky Loader intentionally keeps the plugin root and plugin.json
+            # owned by root while making the plugin's contents writable by deck.
+            # Therefore, do not create files beside or replace the plugin folder.
+            runtime_dir = os.path.realpath(decky.DECKY_PLUGIN_RUNTIME_DIR)
+            if not os.path.isdir(runtime_dir):
+                raise RuntimeError('DeckSP runtime directory does not exist.')
+            stage = 'preparing update in DeckSP runtime storage'
+            with tempfile.TemporaryDirectory(prefix='.DeckSP-update-', dir=runtime_dir) as temp_dir:
                 archive_path = os.path.join(temp_dir, 'DeckSP.zip')
                 staging_parent = os.path.join(temp_dir, 'staging')
                 staging_root = os.path.join(staging_parent, 'DeckSP')
-                candidate_dir = os.path.join(temp_dir, 'DeckSP-new')
-                backup_dir = os.path.join(temp_dir, 'DeckSP-backup')
+                backup_root = os.path.join(temp_dir, 'backup')
                 os.makedirs(staging_root)
+                os.makedirs(backup_root)
                 with open(archive_path, 'wb') as archive_file:
                     archive_file.write(archive_data)
 
                 stage = 'validating the ZIP archive'
+                update_files = []
                 with zipfile.ZipFile(archive_path, 'r') as archive:
                     seen_paths = set()
                     for info in archive.infolist():
@@ -526,13 +531,19 @@ class Plugin:
                             raise RuntimeError(f'Symbolic links are not allowed in update archive: {info.filename}')
                         if not member_path.parts[1:]:
                             continue
-                        destination = os.path.join(staging_parent, *member_path.parts)
+                        relative_parts = member_path.parts[1:]
+                        destination = os.path.join(staging_root, *relative_parts)
                         if info.is_dir():
                             os.makedirs(destination, exist_ok=True)
                             continue
                         os.makedirs(os.path.dirname(destination), exist_ok=True)
                         with archive.open(info, 'r') as source, open(destination, 'wb') as target:
                             shutil.copyfileobj(source, target)
+                        # Decky deliberately owns plugin.json as root. It is
+                        # metadata for Decky itself and is not changed by updates.
+                        if relative_parts == ('plugin.json',):
+                            continue
+                        update_files.append((relative_parts, destination))
 
                 metadata_path = os.path.join(staging_root, 'plugin.json')
                 frontend_path = os.path.join(staging_root, 'dist', 'index.js')
@@ -544,31 +555,45 @@ class Plugin:
                 if metadata.get('name') != 'DeckSP':
                     raise RuntimeError('The downloaded archive is not the DeckSP plugin.')
 
-                stage = 'preparing update beside installed plugin'
-                # Complete the new tree before moving the installed directory.
-                os.replace(staging_root, candidate_dir)
+                # Preflight every destination before changing any installed file.
+                stage = 'preparing update in DeckSP runtime storage'
+                for relative_parts, source_path in update_files:
+                    destination = os.path.join(plugin_dir, *relative_parts)
+                    if not os.path.isfile(destination) or os.path.islink(destination):
+                        raise RuntimeError(f'Update target is missing or unsafe: {"/".join(relative_parts)}')
+                    if not os.access(destination, os.W_OK):
+                        raise PermissionError(f'Update target is not writable: {"/".join(relative_parts)}')
 
-                stage = 'atomically replacing the installed plugin'
-                os.replace(plugin_dir, backup_dir)
+                # Back up all existing files first. If a later write fails, restore
+                # every file already touched; no root-owned directory is replaced.
+                for index, (relative_parts, destination) in enumerate(update_files):
+                    backup_path = os.path.join(backup_root, str(index))
+                    shutil.copy2(os.path.join(plugin_dir, *relative_parts), backup_path)
+
+                stage = 'installing updated plugin files'
+                installed_count = 0
                 try:
-                    os.replace(candidate_dir, plugin_dir)
-                except Exception as install_error:
-                    log.exception('DeckSP atomic install failed; restoring previous plugin directory')
-                    try:
-                        os.replace(backup_dir, plugin_dir)
-                        log.info('Previous DeckSP plugin directory restored successfully')
-                    except Exception as restore_error:
-                        log.exception('CRITICAL: DeckSP plugin directory restoration failed')
-                        stage = 'restoring the backup after a failed replacement'
-                        raise RuntimeError(
-                            f'Atomic install failed ({install_error}); restoration also failed ({restore_error}).'
-                        ) from restore_error
+                    for relative_parts, source_path in update_files:
+                        destination = os.path.join(plugin_dir, *relative_parts)
+                        with open(source_path, 'rb') as source, open(destination, 'wb') as target:
+                            shutil.copyfileobj(source, target)
+                        installed_count += 1
+                except Exception:
+                    log.exception('DeckSP file update failed; restoring original files')
+                    for index in range(installed_count, -1, -1):
+                        if index >= len(update_files):
+                            continue
+                        relative_parts = update_files[index][0]
+                        destination = os.path.join(plugin_dir, *relative_parts)
+                        backup_path = os.path.join(backup_root, str(index))
+                        try:
+                            with open(backup_path, 'rb') as source, open(destination, 'wb') as target:
+                                shutil.copyfileobj(source, target)
+                        except Exception:
+                            log.exception(f'Failed to restore {"/".join(relative_parts)}')
                     raise
 
-                # Cleanup is best-effort; it must not invalidate a completed installation.
-                shutil.rmtree(backup_dir, ignore_errors=True)
-
-            log.info('DeckSP testing build installed atomically. Restart Decky Loader to load the updated plugin.')
+            log.info('DeckSP testing build installed. Restart Decky Loader to load the updated plugin.')
             return {
                 'updated': True,
                 'version': release.get('tag_name', 'testing'),
@@ -580,9 +605,8 @@ class Plugin:
                 'reading GitHub release information': ('UPD-001', 'release'),
                 'downloading DeckSP.zip': ('UPD-002', 'download'),
                 'validating the ZIP archive': ('UPD-003', 'archive'),
-                'preparing update beside installed plugin': ('UPD-007', 'prepare'),
-                'atomically replacing the installed plugin': ('UPD-004', 'replace'),
-                'restoring the backup after a failed replacement': ('UPD-005', 'restore')
+                'preparing update in DeckSP runtime storage': ('UPD-007', 'prepare'),
+                'installing updated plugin files': ('UPD-004', 'install'),
             }
             code, label = stage_codes.get(stage, ('UPD-006', 'update'))
             if isinstance(e, PermissionError):
@@ -597,8 +621,6 @@ class Plugin:
                 reason = 'read-only'
             elif isinstance(e, zipfile.BadZipFile):
                 reason = 'bad ZIP'
-            elif label == 'restore':
-                reason = 'restore failed'
             else:
                 reason = type(e).__name__[:18]
             return wrap_error(f'{code}|{label}|{reason}')
