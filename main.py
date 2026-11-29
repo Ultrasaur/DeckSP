@@ -157,9 +157,9 @@ class Plugin:
             return False
         
     def _install_bundled_eel_script(self):
-        source = os.path.join(decky.DECKY_PLUGIN_DIR, 'assets', 'parametric_stereo_eq.eel')
+        source = os.path.join(decky.DECKY_PLUGIN_DIR, 'assets', 'parametric_stereo_eq_8_controls.eel')
         liveprog_dir = os.path.expanduser('~/.var/app/me.timschneeberger.jdsp4linux/config/jamesdsp/liveprog')
-        destination = os.path.join(liveprog_dir, 'DeckSP_Parametric_Stereo_EQ.eel')
+        destination = os.path.join(liveprog_dir, 'DeckSP_Parametric_Stereo_EQ_8_Controls.eel')
 
         try:
             if not os.path.isfile(source):
@@ -168,7 +168,7 @@ class Plugin:
 
             os.makedirs(liveprog_dir, exist_ok=True)
             shutil.copyfile(source, destination)
-            log.info(f'Installed bundled parametric EQ script: {destination}')
+            log.info(f'Installed bundled 8-control parametric EQ script: {destination}')
         except Exception as e:
             log.error(f'Unable to install bundled parametric EQ script: {e}')
 
