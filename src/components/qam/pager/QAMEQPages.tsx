@@ -248,9 +248,10 @@ export const QAMEQHomePage: FC = () => {
             parameter.variable_name === name ? { ...parameter, current_value: value } : parameter
         );
         setEelData({ ...eelData, parameters: updated });
-        Backend.setEELParam(name, value).then(result => {
-            if (result?.path && settings) setSettings?.({ ...settings, liveprog_file: result.path });
-        }).catch(error => toast('EQ parameter error', String(error).slice(0, 100)));
+        // A parameter update swaps the runtime EEL file internally. Do not
+        // change the provider's source path here: that would reload EEL data,
+        // temporarily unmount the sliders, and steal Game Mode focus.
+        Backend.setEELParam(name, value).catch(error => toast('EQ parameter error', String(error).slice(0, 100)));
     };
 
     return (
