@@ -226,6 +226,17 @@ export class ProfileManager {
 
             const presetName = ProfileManager.makePresetName(this.currentUserId, profileId, profile.type);
             const res = await Backend.setProfile(presetName, isManuallyApplied);
+
+            // Switching the JamesDSP audio preset can replace liveprog_file.
+            // Re-activate the user's selected EQ afterwards so the notification
+            // never claims success while the custom EQ is no longer in the signal path.
+            const eqProfiles = await Backend.getEqProfiles();
+            const eqProfileName = eqProfiles?.active || 'Default';
+            const eqSelection = await Backend.selectEqProfile(eqProfileName);
+            if (res && typeof res === 'object' && !(res instanceof Error)) {
+                res.liveprog_file = eqSelection.path;
+            }
+
             const settings = await this.pluginManager.promises.pluginSettings;
             if (this.active && !(settings && 'disableProfileToasts' in settings && settings.disableProfileToasts)) ToastAppliedProfile(profile, this, isManuallyApplied);
 
