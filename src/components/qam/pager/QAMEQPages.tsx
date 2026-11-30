@@ -441,7 +441,10 @@ export const QAMEQEditorPage: FC = () => {
     };
 
     const save = async () => {
-        const targetName = isCreating ? name.trim() : (name.trim() || selected);
+        const currentDraft = eqCreationDraft.getSnapshot();
+        const currentName = isCreating ? currentDraft.editor.name : name;
+        const filtersToSave = isCreating ? currentDraft.editor.filters as EQFilter[] : profileData.filters;
+        const targetName = isCreating ? currentName.trim() : (currentName.trim() || selected);
         if (!targetName || targetName === 'Default') {
             toast('EQ profile', 'Enter a profile name');
             return;
@@ -454,7 +457,7 @@ export const QAMEQEditorPage: FC = () => {
             toast('EQ profile', 'A profile with this name already exists');
             return;
         }
-        const script = generateEELScript(targetName, profileData);
+        const script = generateEELScript(targetName, { filters: filtersToSave });
         setBusy(true);
         try {
             // Read directly from the shared draft store so the latest slider
@@ -469,7 +472,7 @@ export const QAMEQEditorPage: FC = () => {
             setName(targetName);
             setIsCreating(false);
             eqCreationDraft.finish();
-            setProfileData(profileData);
+            setProfileData({ filters: filtersToSave });
             setEditable(true);
             toast('EQ profile', 'Saved');
         } catch (error) {
