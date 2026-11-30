@@ -394,6 +394,7 @@ class Plugin:
             if not os.path.isfile(path):
                 raise FileNotFoundError(f'EQ profile not found: {name}')
             os.remove(path)
+            OnDisk.user.eq_profile_preamp.removeSetting(name)
             deleted_profiles = OnDisk.user.settings.getSetting('deletedEqProfiles') or []
             if name not in deleted_profiles:
                 deleted_profiles.append(name)
