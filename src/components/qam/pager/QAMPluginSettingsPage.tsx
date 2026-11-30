@@ -14,6 +14,7 @@ import { WaitToggle } from '../../waitable/WaitToggle';
 export const QAMPluginSettingsPage: FC<{}> = () => {
     const { data, setData } = usePluginStateContext();
     const [isUpdating, setIsUpdating] = useState(false);
+    const [updateInstalled, setUpdateInstalled] = useState(false);
     const [isCheckingEqScript, setIsCheckingEqScript] = useState(false);
 
     const setDesktopEQ = async (enabled: boolean) => {
@@ -49,12 +50,13 @@ export const QAMPluginSettingsPage: FC<{}> = () => {
     };
 
     const installStableUpdate = async () => {
-        if (isUpdating) return;
+        if (isUpdating || updateInstalled) return;
         setIsUpdating(true);
         try {
             const result = await Backend.updateTestingBuild();
             if (result.updated) {
-                toast(`DeckSP v${result.version}`, 'Installed. Restart now.', 8000);
+                setUpdateInstalled(true);
+                toast(`DeckSP v${result.version}`, 'Restart now.', 8000);
             } else {
                 toast('Update failed', 'See log', 8000);
             }
@@ -99,11 +101,12 @@ export const QAMPluginSettingsPage: FC<{}> = () => {
                 </PanelSectionRow>
                 <PanelSectionRow>
                     <ButtonItem
-                        description={isUpdating ? 'Installing update...' : 'Install stable update. Restart now.'}
+                        description={updateInstalled ? '' : isUpdating ? 'Installing update...' : 'Install stable update.'}
                         layout='below'
+                        disabled={isUpdating || updateInstalled}
                         onClick={installStableUpdate}
                     >
-                        {isUpdating ? 'Updating...' : 'Update DeckSP'}
+                        {updateInstalled ? 'Restart now' : isUpdating ? 'Updating...' : 'Update DeckSP'}
                     </ButtonItem>
                 </PanelSectionRow>
                 <PanelSectionRow>
