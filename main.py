@@ -310,16 +310,53 @@ class Plugin:
         os.replace(temporary, destination)
         return destination
 
+    def _activate_runtime_eel(self, source_path, preamp_settings=None):
+        liveprog_dir = self._liveprog_dir()
+        os.makedirs(liveprog_dir, exist_ok=True)
+        with open(source_path, 'r', encoding='utf-8') as source:
+            script = source.read()
+
+        if preamp_settings is not None:
+            for variable in ('preamp', 'left_offset'):
+                value = float(preamp_settings.get(variable, 0.0))
+                script, count = re.subn(
+                    rf'(?m)^{variable}\s*=\s*[-+]?\d+(?:\.\d+)?\s*;',
+                    f'{variable} = {value:.6g};',
+                    script,
+                    count=1
+                )
+                if count == 0:
+                    raise RuntimeError(f'Could not apply saved {variable} before activating the EQ profile')
+
+        runtime_path = os.path.join(liveprog_dir, f'DeckSP_runtime_{time.time_ns()}.eel')
+        temporary = runtime_path + '.tmp'
+        with open(temporary, 'w', encoding='utf-8') as output:
+            output.write(script)
+        os.replace(temporary, runtime_path)
+
+        result = self.jdsp.set_and_commit('liveprog_file', runtime_path)
+        if JdspProxy.has_error(result):
+            try:
+                os.remove(runtime_path)
+            except OSError:
+                pass
+            raise RuntimeError(f'JamesDSP rejected EQ script: {JdspProxy.unwrap(result)}')
+
+        verify_result = self.jdsp.get('liveprog_file')
+        if JdspProxy.has_error(verify_result):
+            raise RuntimeError(f'Could not verify the active Liveprog script: {JdspProxy.unwrap(verify_result)}')
+        active_path = (JdspProxy.unwrap(verify_result) or '').strip()
+        if active_path != runtime_path:
+            raise RuntimeError(f'JamesDSP reports a different Liveprog script: {active_path or "(empty)"}')
+
+        return runtime_path
+
     def _load_eq_profile(self, name):
         path = self._copy_eq_profile_to_liveprog(name)
-        result = self.jdsp.set_and_commit('liveprog_file', '')
-        if JdspProxy.has_error(result):
-            raise RuntimeError(f'Could not clear previous EQ script: {JdspProxy.unwrap(result)}')
-        result = self.jdsp.set_and_commit('liveprog_file', path)
-        if JdspProxy.has_error(result):
-            raise RuntimeError(f'JamesDSP rejected EQ script: {JdspProxy.unwrap(result)}')
+        preamp_settings = self._get_eq_profile_preamp_settings(name)
+        runtime_path = self._activate_runtime_eel(path, preamp_settings)
         OnDisk.user.settings.setSetting('activeEqProfile', name)
-        return {'name': name, 'path': path}
+        return {'name': name, 'path': runtime_path}
 
     # general-frontend-call
     async def get_eq_profiles(self):
@@ -376,9 +413,7 @@ class Plugin:
                 deleted_profiles.remove(name)
                 OnDisk.user.settings.setSetting('deletedEqProfiles', deleted_profiles)
             active = OnDisk.user.settings.getSetting('activeEqProfile') or 'Default'
-            if active == name:
-                self._load_eq_profile(name)
-            return {'name': name, 'saved': True}
+            return {'name': name, 'saved': True, 'active': active == name}
         except Exception as e:
             log.exception(f'Unable to save EQ profile {name}: {e}')
             return wrap_error(e)
@@ -418,19 +453,10 @@ class Plugin:
         if deleted: OnDisk.user.eel_cache.commit()
 
     def _update_eel_cache_and_reload_jdsp(self):
-        OnDisk.user.eel_cache.setSetting(self.eel_parser.path, self.eel_parser.cache)
-        clear_result = self.jdsp.set_and_commit('liveprog_file', "")
-        if JdspProxy.has_error(clear_result):
-            raise RuntimeError(f"JamesDSP could not clear the previous Liveprog script: {JdspProxy.unwrap(clear_result)}")
-        set_result = self.jdsp.set_and_commit('liveprog_file', self.eel_parser.path)
-        if JdspProxy.has_error(set_result):
-            raise RuntimeError(f"JamesDSP rejected the Liveprog script path: {JdspProxy.unwrap(set_result)}")
-        verify_result = self.jdsp.get('liveprog_file')
-        if JdspProxy.has_error(verify_result):
-            raise RuntimeError(f"Could not verify the active Liveprog script: {JdspProxy.unwrap(verify_result)}")
-        active_path = (JdspProxy.unwrap(verify_result) or '').strip()
-        if active_path != self.eel_parser.path:
-            raise RuntimeError(f"JamesDSP reports a different Liveprog script: {active_path or '(empty)'}")
+        runtime_path = self._activate_runtime_eel(self.eel_parser.path)
+        self.eel_parser.path = runtime_path
+        OnDisk.user.eel_cache.setSetting(runtime_path, self.eel_parser.cache)
+        return runtime_path
 
     def _get_jdsp_all_and_apply_vdc_from_db(self, preset_name):
         vdc_path = self.jdsp.get('ddc_file').get('jdsp_result', '').strip()
@@ -656,8 +682,8 @@ class Plugin:
                 value = max(parameter['min'], min(parameter['max'], value))
                 self.eel_parser.set_and_commit(name, value)
 
-        self._update_eel_cache_and_reload_jdsp()
-        return {'description': self.eel_parser.description, 'parameters': self.eel_parser.parameters}
+        runtime_path = self._update_eel_cache_and_reload_jdsp()
+        return {'description': self.eel_parser.description, 'parameters': self.eel_parser.parameters, 'path': runtime_path}
 
     # general-frontend-call
     async def set_eel_param(self, paramName, value):
@@ -665,7 +691,7 @@ class Plugin:
         if paramName in ('preamp', 'left_offset'):
             active_eq_profile = OnDisk.user.settings.getSetting('activeEqProfile') or 'Default'
             self._save_eq_profile_preamp_value(active_eq_profile, paramName, value)
-        self._update_eel_cache_and_reload_jdsp()
+        return {'path': self._update_eel_cache_and_reload_jdsp()}
     
     # general-frontend-call
     async def reset_eel_params(self):
@@ -675,7 +701,7 @@ class Plugin:
             name = parameter['variable_name']
             if name in ('preamp', 'left_offset'):
                 self._save_eq_profile_preamp_value(active_eq_profile, name, parameter['current_value'])
-        self._update_eel_cache_and_reload_jdsp()
+        return {'path': self._update_eel_cache_and_reload_jdsp()}
     
     # general-frontend-call
     async def set_vdc_db_selection(self, vdcId, presetName): 
