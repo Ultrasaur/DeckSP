@@ -38,6 +38,9 @@ jobs:
       - name: Build frontend
         run: pnpm build
 
+      - name: Validate Python backend
+        run: python -m py_compile main.py py_modules/*.py
+
       - name: Assemble Decky plugin archive
         shell: bash
         run: |
