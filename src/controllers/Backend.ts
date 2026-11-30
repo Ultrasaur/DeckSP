@@ -72,7 +72,8 @@ export type PluginMethodResponse<Method extends PluginMethod> =
     Method extends PluginInitUserMethod ? PluginSettings :
     Method extends PluginGetStaticDataMethod ? Static :
     Method extends PluginStartJDSPMethod ? boolean :
-    Method extends PluginKillJDSPMethod | PluginRelinkPW | PluginSetSettingMethod | PluginSetAppWatchMethod | PluginSetManuallyApplyProfilesMethod | PluginFlatpakRepairMethod | PluginSetEELParamMethod | PluginResetEELParamsMethod | PluginSetVdcDbSelectionMethod ? undefined :
+    Method extends PluginKillJDSPMethod | PluginRelinkPW | PluginSetSettingMethod | PluginSetAppWatchMethod | PluginSetManuallyApplyProfilesMethod | PluginFlatpakRepairMethod | PluginSetVdcDbSelectionMethod ? undefined :
+    Method extends PluginSetEELParamMethod | PluginResetEELParamsMethod ? { path: string } :
     Method extends PluginInitProfilesMethod ? { manualPreset: string, allPresets: string, watchedGames: { [appId: string]: boolean }, manuallyApply: boolean } :
     Method extends PluginGetEELParamsAndDescMethod ? EELData :
     Method extends PluginGetVdcDbSelectionsMethod ? { [presetName: string]: string } :
