@@ -319,15 +319,23 @@ class Plugin:
         if preamp_settings is not None:
             for variable in ('preamp', 'left_offset'):
                 value = float(preamp_settings.get(variable, 0.0))
-                script, count = re.subn(
+                # Update both the Liveprog slider declaration and @init value.
+                # Otherwise the DSP can start with the saved gain while the UI
+                # still reports zero and overwrites it on the next interaction.
+                script, declaration_count = re.subn(
+                    rf'(?m)^{variable}:([-+]?\d+(?:\.\d+)?)',
+                    f'{variable}:{value:.6g}',
+                    script,
+                    count=1
+                )
+                script, init_count = re.subn(
                     rf'(?m)^{variable}\s*=\s*[-+]?\d+(?:\.\d+)?\s*;',
                     f'{variable} = {value:.6g};',
                     script,
                     count=1
                 )
-                if count == 0:
+                if declaration_count == 0 or init_count == 0:
                     raise RuntimeError(f'Could not apply saved {variable} before activating the EQ profile')
-
         runtime_path = os.path.join(liveprog_dir, f'DeckSP_runtime_{time.time_ns()}.eel')
         temporary = runtime_path + '.tmp'
         with open(temporary, 'w', encoding='utf-8') as output:
