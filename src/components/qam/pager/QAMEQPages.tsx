@@ -1,5 +1,5 @@
 import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ButtonItem, Dropdown, Field, PanelSection, PanelSectionRow, SingleDropdownOption, showModal } from '@decky/ui';
+import { ButtonItem, Dropdown, Field, PanelSection, PanelSectionRow, SingleDropdownOption, TextField, showModal } from '@decky/ui';
 import { Backend } from '../../../controllers/Backend';
 import { useDspSettingsContext, useEELDataContext, useEELTriggerContext } from '../../../hooks/contextHooks';
 import { EQProfile, EQProfilesData } from '../../../types/types';
@@ -178,20 +178,8 @@ type EQNumberFieldProps = {
 
 // Keep the text being edited locally. Committing every keystroke makes Steam's
 // Game Mode text field lose its editable intermediate value during React updates.
-const inputStyle = {
-    width: '100%',
-    minWidth: 0,
-    boxSizing: 'border-box',
-    padding: '8px 10px',
-    borderRadius: '3px',
-    border: '1px solid rgba(255,255,255,0.18)',
-    background: 'rgba(0,0,0,0.2)',
-    color: 'inherit',
-    fontSize: '14px'
-};
-
 const EQNumberField: FC<EQNumberFieldProps> = ({ value, min, max, onCommit }) => {
-    const input = useRef<HTMLInputElement>(null);
+    const [draft, setDraft] = useState(String(value));
     const editing = useRef(false);
     const latest = useRef(String(value));
     const onCommitRef = useRef(onCommit);
@@ -200,7 +188,7 @@ const EQNumberField: FC<EQNumberFieldProps> = ({ value, min, max, onCommit }) =>
     useEffect(() => {
         if (!editing.current) {
             latest.current = String(value);
-            if (input.current) input.current.value = latest.current;
+            setDraft(String(value));
         }
     }, [value]);
 
@@ -210,12 +198,12 @@ const EQNumberField: FC<EQNumberFieldProps> = ({ value, min, max, onCommit }) =>
         const parsed = latest.current.trim() === '' ? Number.NaN : Number(latest.current);
         if (!Number.isFinite(parsed)) {
             latest.current = String(value);
-            if (input.current) input.current.value = latest.current;
+            setDraft(String(value));
             return;
         }
         const next = Math.min(max, Math.max(min, parsed));
         latest.current = String(next);
-        if (input.current) input.current.value = latest.current;
+        setDraft(latest.current);
         onCommitRef.current(next);
     };
     const commitRef = useRef(commit);
@@ -223,21 +211,20 @@ const EQNumberField: FC<EQNumberFieldProps> = ({ value, min, max, onCommit }) =>
     useEffect(() => () => { if (editing.current) commitRef.current(); }, []);
 
     return (
-        <input
-            ref={input}
-            type='text'
-            inputMode='decimal'
-            defaultValue={String(value)}
-            style={inputStyle}
+        <TextField
+            value={draft}
             onFocus={() => { editing.current = true; }}
-            onChange={event => { latest.current = event.currentTarget.value; }}
+            onChange={event => {
+                latest.current = event.target.value;
+                setDraft(event.target.value);
+            }}
             onBlur={commit}
         />
     );
 };
 
 const EQNameField: FC<{ value: string; onChange: (value: string) => void; placeholder?: string }> = ({ value, onChange, placeholder }) => {
-    const input = useRef<HTMLInputElement>(null);
+    const [draft, setDraft] = useState(value);
     const editing = useRef(false);
     const latest = useRef(value);
     const onChangeRef = useRef(onChange);
@@ -246,14 +233,14 @@ const EQNameField: FC<{ value: string; onChange: (value: string) => void; placeh
     useEffect(() => {
         if (!editing.current) {
             latest.current = value;
-            if (input.current) input.current.value = value;
+            setDraft(value);
         }
     }, [value]);
 
     const commit = () => {
         if (!editing.current) return;
         editing.current = false;
-        latest.current = input.current?.value ?? latest.current;
+        latest.current = draft;
         onChangeRef.current(latest.current);
     };
     const commitRef = useRef(commit);
@@ -261,14 +248,14 @@ const EQNameField: FC<{ value: string; onChange: (value: string) => void; placeh
     useEffect(() => () => { if (editing.current) commitRef.current(); }, []);
 
     return (
-        <input
-            ref={input}
-            type='text'
-            defaultValue={value}
+        <TextField
+            value={draft}
             placeholder={placeholder}
-            style={inputStyle}
             onFocus={() => { editing.current = true; }}
-            onChange={event => { latest.current = event.currentTarget.value; }}
+            onChange={event => {
+                latest.current = event.target.value;
+                setDraft(event.target.value);
+            }}
             onBlur={commit}
         />
     );
@@ -408,7 +395,7 @@ export const QAMEQEditorPage: FC = () => {
         if (isCreating) eqCreationDraft.setEditor({ name, filters: profileData.filters });
     }, [isCreating, name, profileData]);
 
-    const options = useMemo(() => profiles.map(profile => ({ label: profile.name, data: profile.name })), [profiles]);
+    const options = useMemo(() => profiles.filter(profile => profile.name !== 'Default').map(profile => ({ label: profile.name, data: profile.name })), [profiles]);
 
     const updateFilter = (id: number, patch: Partial<EQFilter>) => {
         const filters = profileData.filters.map(filter => filter.id === id ? { ...filter, ...patch } : filter);
