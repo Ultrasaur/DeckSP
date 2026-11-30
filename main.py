@@ -119,7 +119,12 @@ class Plugin:
         
     def _init_defaults(self):
         OnDisk.user.settings.setDefaults(Setting.defaults())
-        OnDisk.user.profiles.setDefaults(ProfileSetting.defaults())    
+        OnDisk.user.profiles.setDefaults(ProfileSetting.defaults())
+        # The previous default was always disabled and had no UI control.
+        # Migrate existing users once, without overriding their later choice.
+        if not OnDisk.user.settings.getSetting('desktopEqSettingMigrated'):
+            OnDisk.user.settings.setSetting(Setting.ENABLE_IN_DESKTOP, True)
+            OnDisk.user.settings.setSetting('desktopEqSettingMigrated', True)    
         
     def _handle_jdsp_install(self):
         """Check the local JamesDSP installation without accessing the network."""
