@@ -178,44 +178,100 @@ type EQNumberFieldProps = {
 
 // Keep the text being edited locally. Committing every keystroke makes Steam's
 // Game Mode text field lose its editable intermediate value during React updates.
-const EQNumberField: FC<EQNumberFieldProps> = ({ value, min, max, onCommit }) => {
-    const [draft, setDraft] = useState(String(value));
-    const editing = useRef(false);
+const inputStyle: React.CSSProperties = {
+    width: '100%',
+    minWidth: 0,
+    boxSizing: 'border-box',
+    padding: '8px 10px',
+    borderRadius: '3px',
+    border: '1px solid rgba(255,255,255,0.18)',
+    background: 'rgba(0,0,0,0.2)',
+    color: 'inherit',
+    fontSize: '14px'
+};
 
-    // Do not replace the in-progress text when the parent refreshes EQ data.
+const EQNumberField: FC<EQNumberFieldProps> = ({ value, min, max, onCommit }) => {
+    const input = useRef<HTMLInputElement>(null);
+    const editing = useRef(false);
+    const latest = useRef(String(value));
+    const onCommitRef = useRef(onCommit);
+    onCommitRef.current = onCommit;
+
     useEffect(() => {
-        if (!editing.current) setDraft(String(value));
+        if (!editing.current) {
+            latest.current = String(value);
+            if (input.current) input.current.value = latest.current;
+        }
     }, [value]);
 
     const commit = () => {
+        if (!editing.current) return;
         editing.current = false;
-        const parsed = draft.trim() === '' ? Number.NaN : Number(draft);
+        const parsed = latest.current.trim() === '' ? Number.NaN : Number(latest.current);
         if (!Number.isFinite(parsed)) {
-            setDraft(String(value));
+            latest.current = String(value);
+            if (input.current) input.current.value = latest.current;
             return;
         }
-
         const next = Math.min(max, Math.max(min, parsed));
-        setDraft(String(next));
-        onCommit(next);
+        latest.current = String(next);
+        if (input.current) input.current.value = latest.current;
+        onCommitRef.current(next);
     };
+    const commitRef = useRef(commit);
+    commitRef.current = commit;
+    useEffect(() => () => { if (editing.current) commitRef.current(); }, []);
 
     return (
-        <TextField
-            value={draft}
+        <input
+            ref={input}
+            type='text'
+            inputMode='decimal'
+            defaultValue={String(value)}
+            style={inputStyle}
             onFocus={() => { editing.current = true; }}
-            onChange={event => setDraft(event.target.value)}
+            onChange={event => { latest.current = event.currentTarget.value; }}
             onBlur={commit}
         />
     );
 };
 
-
 const EQNameField: FC<{ value: string; onChange: (value: string) => void; placeholder?: string }> = ({ value, onChange, placeholder }) => {
-    const [draft, setDraft] = useState(value);
+    const input = useRef<HTMLInputElement>(null);
     const editing = useRef(false);
-    useEffect(() => { if (!editing.current) setDraft(value); }, [value]);
-    return <TextField value={draft} placeholder={placeholder} onFocus={() => { editing.current = true; }} onChange={event => { setDraft(event.target.value); onChange(event.target.value); }} onBlur={() => { editing.current = false; onChange(draft); }} />;
+    const latest = useRef(value);
+    const onChangeRef = useRef(onChange);
+    onChangeRef.current = onChange;
+
+    useEffect(() => {
+        if (!editing.current) {
+            latest.current = value;
+            if (input.current) input.current.value = value;
+        }
+    }, [value]);
+
+    const commit = () => {
+        if (!editing.current) return;
+        editing.current = false;
+        latest.current = input.current?.value ?? latest.current;
+        onChangeRef.current(latest.current);
+    };
+    const commitRef = useRef(commit);
+    commitRef.current = commit;
+    useEffect(() => () => { if (editing.current) commitRef.current(); }, []);
+
+    return (
+        <input
+            ref={input}
+            type='text'
+            defaultValue={value}
+            placeholder={placeholder}
+            style={inputStyle}
+            onFocus={() => { editing.current = true; }}
+            onChange={event => { latest.current = event.currentTarget.value; }}
+            onBlur={commit}
+        />
+    );
 };
 
 export const QAMEQHomePage: FC = () => {
@@ -469,15 +525,15 @@ export const QAMEQEditorPage: FC = () => {
                     </Field>
                 </PanelSectionRow>
                 <PanelSectionRow><Field description={`${profileData.filters.length} filters total — ${counts}`} /></PanelSectionRow>
-                <PanelSectionRow>
+                {!isCreating && <PanelSectionRow>
                     <ButtonItem layout='below' disabled={busy} onClick={createProfile}>Create profile</ButtonItem>
-                </PanelSectionRow>
+                </PanelSectionRow>}
                 <PanelSectionRow>
                     <ButtonItem layout='below' disabled={busy || !editable} onClick={save}>{isCreating ? 'Confirm creation' : 'Save profile'}</ButtonItem>
                 </PanelSectionRow>
-                <PanelSectionRow>
-                    <ButtonItem layout='below' disabled={busy || isCreating || selected === 'Default' || selectedProfile?.built_in} onClick={deleteSelected}>Delete profile</ButtonItem>
-                </PanelSectionRow>
+                {!isCreating && <PanelSectionRow>
+                    <ButtonItem layout='below' disabled={busy || selected === 'Default' || selectedProfile?.built_in} onClick={deleteSelected}>Delete profile</ButtonItem>
+                </PanelSectionRow>}
                 {profileData.filters.map((filter, index) => (
                     <PanelSection key={filter.id}>
                         <PanelSectionRow>
