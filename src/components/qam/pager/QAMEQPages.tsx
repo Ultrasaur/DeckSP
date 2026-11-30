@@ -178,7 +178,7 @@ type EQNumberFieldProps = {
 
 // Keep the text being edited locally. Committing every keystroke makes Steam's
 // Game Mode text field lose its editable intermediate value during React updates.
-const inputStyle: React.CSSProperties = {
+const inputStyle = {
     width: '100%',
     minWidth: 0,
     boxSizing: 'border-box',
@@ -411,10 +411,9 @@ export const QAMEQEditorPage: FC = () => {
     const options = useMemo(() => profiles.map(profile => ({ label: profile.name, data: profile.name })), [profiles]);
 
     const updateFilter = (id: number, patch: Partial<EQFilter>) => {
-        setProfileData(current => ({
-            ...current,
-            filters: current.filters.map(filter => filter.id === id ? { ...filter, ...patch } : filter)
-        }));
+        const filters = profileData.filters.map(filter => filter.id === id ? { ...filter, ...patch } : filter);
+        setProfileData({ ...profileData, filters });
+        if (isCreating) eqCreationDraft.setEditor({ name, filters });
     };
 
     const addFilter = () => {
@@ -521,7 +520,7 @@ export const QAMEQEditorPage: FC = () => {
                 </PanelSectionRow>}
                 <PanelSectionRow>
                     <Field label='Profile name' childrenLayout='below'>
-                        <EQNameField value={name} onChange={setName} placeholder='New profile name' />
+                        <EQNameField value={name} onChange={value => { setName(value); if (isCreating) eqCreationDraft.setEditor({ name: value, filters: profileData.filters }); }} placeholder='New profile name' />
                     </Field>
                 </PanelSectionRow>
                 <PanelSectionRow><Field description={`${profileData.filters.length} filters total — ${counts}`} /></PanelSectionRow>
