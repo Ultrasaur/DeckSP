@@ -262,6 +262,12 @@ const EQNameField: FC<{ value: string; onChange: (value: string) => void; placeh
                 latest.current = event.target.value;
                 setDraft(event.target.value);
             }}
+            onKeyDown={event => {
+                if (event.key === 'Enter' || event.key === 'NumpadEnter') {
+                    event.preventDefault();
+                    event.currentTarget.blur();
+                }
+            }}
             onBlur={commit}
         />
     );
@@ -455,7 +461,7 @@ export const QAMEQEditorPage: FC = () => {
         try {
             // Read directly from the shared draft store so the latest slider
             // positions are saved even if React has not rendered the last update.
-            const preampToSave = eqCreationDraft.getSnapshot().preamp;
+            const preampToSave = isCreating ? eqCreationDraft.getSnapshot().preamp : undefined;
             await Backend.saveEqProfile(targetName, script, preampToSave);
             const selectedResult = await Backend.selectEqProfile(targetName);
             if (dspSettings) setDspSettings?.({ ...dspSettings, liveprog_file: selectedResult.path });
