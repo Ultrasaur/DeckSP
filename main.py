@@ -420,13 +420,14 @@ class Plugin:
             if name in deleted_profiles:
                 deleted_profiles.remove(name)
                 OnDisk.user.settings.setSetting('deletedEqProfiles', deleted_profiles)
+            # Only overwrite per-profile preamp values when the caller
+            # explicitly supplies them (new-profile creation). Editing an
+            # existing EQ must preserve its current preamp settings.
             if isinstance(preamp_settings, dict):
                 OnDisk.user.eq_profile_preamp.setMultipleSettings({name: {
                     'preamp': float(preamp_settings.get('preamp', 0.0)),
                     'left_offset': float(preamp_settings.get('left_offset', 0.0))
                 }})
-            else:
-                OnDisk.user.eq_profile_preamp.setMultipleSettings({name: {'preamp': 0.0, 'left_offset': 0.0}})
             active = OnDisk.user.settings.getSetting('activeEqProfile') or 'Default'
             return {'name': name, 'saved': True, 'active': active == name}
         except Exception as e:
