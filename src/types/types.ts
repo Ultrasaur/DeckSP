@@ -21,6 +21,7 @@ export type Static = {
 
 export type PluginSettings = {
     enableInDesktop: boolean;
+    updateChannel: 'stable' | 'testing';
     dspPageOrder: DSPPageOrder;
     disableProfileToasts: boolean;
     restartPipelineOnDeviceDetect: string[];
