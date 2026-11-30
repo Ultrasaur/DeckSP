@@ -1,4 +1,4 @@
-import { FC, useCallback, useEffect, useMemo, useState } from 'react';
+import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ButtonItem, Dropdown, Field, PanelSection, PanelSectionRow, SingleDropdownOption, TextField, showModal } from '@decky/ui';
 import { Backend } from '../../../controllers/Backend';
 import { useDspSettingsContext, useEELDataContext, useEELTriggerContext } from '../../../hooks/contextHooks';
@@ -183,10 +183,15 @@ type EQNumberFieldProps = {
 // Game Mode text field lose its editable intermediate value during React updates.
 const EQNumberField: FC<EQNumberFieldProps> = ({ value, min, max, onCommit }) => {
     const [draft, setDraft] = useState(String(value));
+    const editing = useRef(false);
 
-    useEffect(() => setDraft(String(value)), [value]);
+    // Do not replace the in-progress text when the parent refreshes EQ data.
+    useEffect(() => {
+        if (!editing.current) setDraft(String(value));
+    }, [value]);
 
     const commit = () => {
+        editing.current = false;
         const parsed = draft.trim() === '' ? Number.NaN : Number(draft);
         if (!Number.isFinite(parsed)) {
             setDraft(String(value));
@@ -201,6 +206,7 @@ const EQNumberField: FC<EQNumberFieldProps> = ({ value, min, max, onCommit }) =>
     return (
         <TextField
             value={draft}
+            onFocus={() => { editing.current = true; }}
             onChange={event => setDraft(event.target.value)}
             onBlur={commit}
         />
@@ -286,6 +292,7 @@ export const QAMEQEditorPage: FC = () => {
     const [name, setName] = useState('');
     const [profileData, setProfileData] = useState<EQProfileData>(emptyProfileData());
     const [editable, setEditable] = useState(true);
+    const [isCreating, setIsCreating] = useState(false);
     const [busy, setBusy] = useState(false);
     const { setData: triggerEelReload } = useEELTriggerContext();
     const { data: dspSettings, setData: setDspSettings } = useDspSettingsContext();
@@ -308,6 +315,7 @@ export const QAMEQEditorPage: FC = () => {
             if (parsed === undefined) toast('Legacy EQ profile', 'This script has no filter metadata yet');
             setSelected(profileName);
             setName(profileName === 'Default' ? '' : profileName);
+            setIsCreating(false);
         } catch (error) {
             toast('Could not load EQ', String(error).slice(0, 100));
         } finally {
@@ -343,14 +351,26 @@ export const QAMEQEditorPage: FC = () => {
         setProfileData(current => ({ ...current, filters: current.filters.filter(filter => filter.id !== id) }));
     };
 
+    const createProfile = () => {
+        // Start from the currently displayed EQ curve, so a new profile can be
+        // created as a copy and then adjusted without modifying the source.
+        setName('');
+        setIsCreating(true);
+        setEditable(true);
+    };
+
     const save = async () => {
-        const targetName = name.trim() || selected;
+        const targetName = isCreating ? name.trim() : (name.trim() || selected);
         if (!targetName || targetName === 'Default') {
-            toast('EQ profile', 'Choose a user profile name');
+            toast('EQ profile', 'Enter a profile name');
             return;
         }
         if (!editable) {
             toast('EQ editor', 'This legacy script cannot be converted safely');
+            return;
+        }
+        if (profiles.some(profile => profile.name === targetName) && (isCreating || targetName !== selected)) {
+            toast('EQ profile', 'A profile with this name already exists');
             return;
         }
         const currentPreamp = selected === activeProfile ? eelData?.parameters.find(parameter => parameter.variable_name === 'preamp')?.current_value : undefined;
@@ -371,6 +391,7 @@ export const QAMEQEditorPage: FC = () => {
             setActiveProfile(refreshed.active);
             setSelected(targetName);
             setName(targetName);
+            setIsCreating(false);
             setProfileData(dataToSave);
             setEditable(true);
             toast('EQ profile', 'Saved');
@@ -425,6 +446,15 @@ export const QAMEQEditorPage: FC = () => {
                     </Field>
                 </PanelSectionRow>
                 <PanelSectionRow><Field description={`${profileData.filters.length} filters total — ${counts}`} /></PanelSectionRow>
+                <PanelSectionRow>
+                    <ButtonItem layout='below' disabled={busy} onClick={createProfile}>Create profile</ButtonItem>
+                </PanelSectionRow>
+                <PanelSectionRow>
+                    <ButtonItem layout='below' disabled={busy || !editable} onClick={save}>Save profile</ButtonItem>
+                </PanelSectionRow>
+                <PanelSectionRow>
+                    <ButtonItem layout='below' disabled={busy || isCreating || selected === 'Default' || selectedProfile?.built_in} onClick={deleteSelected}>Delete profile</ButtonItem>
+                </PanelSectionRow>
                 {profileData.filters.map((filter, index) => (
                     <PanelSection key={filter.id}>
                         <PanelSectionRow>
@@ -462,8 +492,6 @@ export const QAMEQEditorPage: FC = () => {
                     </PanelSection>
                 ))}
                 <PanelSectionRow><ButtonItem layout='below' disabled={busy || !editable} onClick={addFilter}>Add filter</ButtonItem></PanelSectionRow>
-                <PanelSectionRow><ButtonItem layout='below' disabled={busy || !editable} onClick={save}>Save profile</ButtonItem></PanelSectionRow>
-                <PanelSectionRow><ButtonItem layout='below' disabled={busy || selected === 'Default' || selectedProfile?.built_in} onClick={deleteSelected}>Delete profile</ButtonItem></PanelSectionRow>
             </PanelSection>
         </QAMPage>
     );
