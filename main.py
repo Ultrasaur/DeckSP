@@ -37,11 +37,13 @@ Setting definitions
 class Setting(SettingDef):
     ENABLE_IN_DESKTOP = 'enableInDesktop'
     DSP_PAGE_ORDER = 'dspPageOrder'
+    UPDATE_CHANNEL = 'updateChannel'
     DISABLE_PROFILE_TOAST = 'disableProfileToasts'
     RESTART_PIPELINE_ON_DEVICE = 'restartPipelineOnDeviceDetect'
 
     class Defaults:
         ENABLE_IN_DESKTOP = True
+        UPDATE_CHANNEL = 'stable'
         RESTART_PIPELINE_ON_DEVICE = []
         
 
@@ -737,9 +739,12 @@ class Plugin:
         
 
     # general-frontend-call
-    async def update_testing_build(self):
-        """Download, validate and safely update writable plugin files from the stable main release."""
-        release_url = 'https://api.github.com/repos/Ultrasaur/DeckSP/releases/tags/stable'
+    async def update_decksp_build(self, channel='stable'):
+        """Download and safely install the selected stable or testing release."""
+        if channel not in ('stable', 'testing'):
+            return wrap_error('Unsupported update channel')
+        is_testing = channel == 'testing'
+        release_url = f'https://api.github.com/repos/Ultrasaur/DeckSP/releases/tags/{channel}'
         max_archive_size = 50 * 1024 * 1024
         stage = 'reading GitHub release information'
 
@@ -749,7 +754,7 @@ class Plugin:
                 headers={
                     'Accept': 'application/vnd.github+json',
                     'X-GitHub-Api-Version': '2022-11-28',
-                    'User-Agent': 'DeckSP-stable-updater'
+                    'User-Agent': f'DeckSP-{channel}-updater'
                 }
             )
             with urlopen(request, timeout=45) as response:
@@ -758,8 +763,8 @@ class Plugin:
                 raise RuntimeError('GitHub release metadata is unexpectedly large.')
             release = json.loads(release_data.decode('utf-8'))
 
-            if release.get('tag_name') != 'stable' or release.get('prerelease'):
-                raise RuntimeError('The stable release metadata is not valid.')
+            if release.get('tag_name') != channel or bool(release.get('prerelease')) != is_testing:
+                raise RuntimeError(f'The {channel} release metadata is not valid.')
             asset = next((item for item in release.get('assets', []) if item.get('name') == 'DeckSP.zip'), None)
             if asset is None or not asset.get('browser_download_url'):
                 raise RuntimeError('DeckSP.zip was not found in the stable release.')
@@ -769,7 +774,7 @@ class Plugin:
             stage = 'downloading DeckSP.zip'
             download_request = Request(
                 asset['browser_download_url'],
-                headers={'User-Agent': 'DeckSP-stable-updater', 'Accept': 'application/octet-stream'}
+                headers={'User-Agent': f'DeckSP-{channel}-updater', 'Accept': 'application/octet-stream'}
             )
             with urlopen(download_request, timeout=90) as response:
                 archive_data = response.read(max_archive_size + 1)
@@ -906,13 +911,13 @@ class Plugin:
             # the bundled asset. init_user() repeats this check on the next startup.
             eq_script_synced = self._install_bundled_eel_script()
             log.info(
-                'DeckSP stable build installed. '
+                f'DeckSP {channel} build installed. '
                 f'Bundled EQ script sync: {"success" if eq_script_synced else "failed"}. '
                 'Restart now to load the updated plugin.'
             )
             return {
                 'updated': True,
-                'version': DECKSP_BUILD_ID,
+                'version': release.get('name') or release.get('tag_name') or DECKSP_BUILD_ID,
                 'eq_script_synced': eq_script_synced,
                 'restart_required': True
             }
