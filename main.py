@@ -497,7 +497,7 @@ class Plugin:
         xauth = get_xauthority()
         new_env = env.copy()
         # run without gui
-        # new_env['QT_QPA_PLATFORM'] = 'offscreen'
+        new_env['QT_QPA_PLATFORM'] = 'offscreen'
         if xauth: new_env['XAUTHORITY'] = xauth
         flatpak_CMD(['kill', APPLICATION_ID], noCheck=True)
         with open(JDSP_LOG, "w") as jdsp_log:
