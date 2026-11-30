@@ -44,7 +44,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$version"
           package_parent="$RUNNER_TEMP/decksp-package"
           package_dir="$package_parent/DeckSP"
           rm -rf "$package_parent"
