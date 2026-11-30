@@ -8,6 +8,7 @@ import { ThrottledWaitSlider } from '../../waitable/WaitSlider';
 import { QAMPage } from './QAMPage';
 import { DestructiveModal } from '../../generic/DestructiveModal';
 import { toast } from '../../../lib/utils';
+import { eqCreationDraft, useEQCreationDraft } from '../../../lib/eqCreationDraft';
 
 type FilterChannel = 'L' | 'R';
 type FilterType = 'peaking' | 'lowpass' | 'highpass' | 'lowshelf' | 'highshelf';
@@ -209,11 +210,20 @@ const EQNumberField: FC<EQNumberFieldProps> = ({ value, min, max, onCommit }) =>
     );
 };
 
+
+const EQNameField: FC<{ value: string; onChange: (value: string) => void; placeholder?: string }> = ({ value, onChange, placeholder }) => {
+    const [draft, setDraft] = useState(value);
+    const editing = useRef(false);
+    useEffect(() => { if (!editing.current) setDraft(value); }, [value]);
+    return <TextField value={draft} placeholder={placeholder} onFocus={() => { editing.current = true; }} onChange={event => { setDraft(event.target.value); onChange(event.target.value); }} onBlur={() => { editing.current = false; onChange(draft); }} />;
+};
+
 export const QAMEQHomePage: FC = () => {
     const { data: settings, setData: setSettings } = useDspSettingsContext();
     const { data: eelData, setData: setEelData, ready } = useEELDataContext();
     const [profiles, setProfiles] = useState<EQProfilesData>();
     const [busy, setBusy] = useState(false);
+    const draft = useEQCreationDraft();
 
     const refresh = useCallback(async () => {
         const result = await Backend.getEqProfiles();
@@ -244,6 +254,10 @@ export const QAMEQHomePage: FC = () => {
 
     const updateParameter = (name: string, value: number) => {
         if (!eelData || !setEelData) return;
+        if (draft.active && (name === 'preamp' || name === 'left_offset')) {
+            eqCreationDraft.setPreamp(name, value);
+            return;
+        }
         const updated = eelData.parameters.map(parameter =>
             parameter.variable_name === name ? { ...parameter, current_value: value } : parameter
         );
@@ -257,6 +271,7 @@ export const QAMEQHomePage: FC = () => {
     return (
         <QAMPage dataProvider='dsp'>
             <PanelSection title='Equalizer'>
+                {draft.active && <PanelSectionRow><Field label='Creating a new EQ profile' description='Temporary preamp values are being prepared. The currently active profile remains unchanged until you confirm creation.' /></PanelSectionRow>}
                 <PanelSectionRow><ParameterToggle parameter='liveprog_enable' /></PanelSectionRow>
                 <PanelSectionRow>
                     <Field label='EQ profile' childrenLayout='below'>
@@ -268,8 +283,8 @@ export const QAMEQHomePage: FC = () => {
                     .map(parameter => (
                         <PanelSectionRow key={parameter.variable_name}>
                             <ThrottledWaitSlider
-                                label={`${parameter.description}: ${parameter.current_value.toFixed(1)} dB`}
-                                value={parameter.current_value}
+                                label={`${parameter.description}: ${(draft.active ? draft.preamp[parameter.variable_name as 'preamp' | 'left_offset'] : parameter.current_value).toFixed(1)} dB`}
+                                value={draft.active ? draft.preamp[parameter.variable_name as 'preamp' | 'left_offset'] : parameter.current_value}
                                 min={parameter.min}
                                 max={parameter.max}
                                 step={parameter.step}
@@ -287,6 +302,7 @@ export const QAMEQHomePage: FC = () => {
 export const QAMEQEditorPage: FC = () => {
     const [profiles, setProfiles] = useState<EQProfile[]>([]);
     const [selected, setSelected] = useState('Default');
+    const draft = useEQCreationDraft();
     const [name, setName] = useState('');
     const [profileData, setProfileData] = useState<EQProfileData>(emptyProfileData());
     const [editable, setEditable] = useState(true);
@@ -351,8 +367,10 @@ export const QAMEQEditorPage: FC = () => {
         // Start from the currently displayed EQ curve, so a new profile can be
         // created as a copy and then adjusted without modifying the source.
         setName('');
+        setProfileData(emptyProfileData());
         setIsCreating(true);
         setEditable(true);
+        eqCreationDraft.begin();
     };
 
     const save = async () => {
@@ -372,7 +390,7 @@ export const QAMEQEditorPage: FC = () => {
         const script = generateEELScript(targetName, profileData);
         setBusy(true);
         try {
-            await Backend.saveEqProfile(targetName, script);
+            await Backend.saveEqProfile(targetName, script, draft.preamp);
             const selectedResult = await Backend.selectEqProfile(targetName);
             if (dspSettings) setDspSettings?.({ ...dspSettings, liveprog_file: selectedResult.path });
             triggerEelReload?.({});
@@ -380,6 +398,7 @@ export const QAMEQEditorPage: FC = () => {
             setSelected(targetName);
             setName(targetName);
             setIsCreating(false);
+            eqCreationDraft.finish();
             setProfileData(profileData);
             setEditable(true);
             toast('EQ profile', 'Saved');
@@ -423,6 +442,7 @@ export const QAMEQEditorPage: FC = () => {
     return (
         <QAMPage dataProvider='dsp'>
             <PanelSection title='Create / edit EQ'>
+                {isCreating && <PanelSectionRow><Field label='New profile draft' description='The previous profile is still active. Its sound will not change until you confirm creation.' /></PanelSectionRow>}
                 <PanelSectionRow>
                     <Field label='Profile to edit' childrenLayout='below'>
                         <Dropdown rgOptions={options} selectedOption={selected} onChange={option => load(String(option.data))} disabled={busy} />
@@ -430,7 +450,7 @@ export const QAMEQEditorPage: FC = () => {
                 </PanelSectionRow>
                 <PanelSectionRow>
                     <Field label='Profile name' childrenLayout='below'>
-                        <TextField value={name} onChange={event => setName(event.target.value)} placeholder='New profile name' />
+                        <EQNameField value={name} onChange={setName} placeholder='New profile name' />
                     </Field>
                 </PanelSectionRow>
                 <PanelSectionRow><Field description={`${profileData.filters.length} filters total — ${counts}`} /></PanelSectionRow>
@@ -438,7 +458,7 @@ export const QAMEQEditorPage: FC = () => {
                     <ButtonItem layout='below' disabled={busy} onClick={createProfile}>Create profile</ButtonItem>
                 </PanelSectionRow>
                 <PanelSectionRow>
-                    <ButtonItem layout='below' disabled={busy || !editable} onClick={save}>Save profile</ButtonItem>
+                    <ButtonItem layout='below' disabled={busy || !editable} onClick={save}>{isCreating ? 'Confirm creation' : 'Save profile'}</ButtonItem>
                 </PanelSectionRow>
                 <PanelSectionRow>
                     <ButtonItem layout='below' disabled={busy || isCreating || selected === 'Default' || selectedProfile?.built_in} onClick={deleteSelected}>Delete profile</ButtonItem>
