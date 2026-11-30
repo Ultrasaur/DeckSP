@@ -44,6 +44,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          version=$(grep -oE "PLUGIN_VERSION = '[0-9]+[.][0-9]+[.][0-9]+'" src/defines/constants.ts | grep -oE '[0-9]+[.][0-9]+[.][0-9]+')
+          test -n "$version"
           package_parent="$RUNNER_TEMP/decksp-package"
           package_dir="$package_parent/DeckSP"
           rm -rf "$package_parent"
@@ -83,11 +85,11 @@ jobs:
           if gh release view stable >/dev/null 2>&1; then
             gh release upload stable DeckSP.zip --clobber
             gh release edit stable \
-              --title "DeckSP stable 1.2.1" \
+              --title "DeckSP stable $version" \
               --notes "Stable DeckSP release built automatically from main. Install with the in-plugin updater."
           else
             gh release create stable DeckSP.zip \
               --target "$GITHUB_SHA" \
-              --title "DeckSP stable 1.2.1" \
+              --title "DeckSP stable $version" \
               --notes "Stable DeckSP release built automatically from main. Install with the in-plugin updater."
           fi
