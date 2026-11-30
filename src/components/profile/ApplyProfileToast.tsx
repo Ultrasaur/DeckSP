@@ -4,7 +4,7 @@ import { Backend } from '../../controllers/Backend';
 
 const AppliedEQProfileTitle: FC<{ name: string }> = ({ name }) => (
     <div style={{ gap: '4px', display: 'flex', alignItems: 'center' }}>
-        EQ profile: {name}
+        EQ active: {name}
     </div>
 );
 
@@ -18,6 +18,6 @@ export const ToastAppliedProfile = async (_profile: unknown, _profileManager: un
     }
     toast(
         <AppliedEQProfileTitle name={eqProfileName} />,
-        `EQ profile active — audio profile ${isManuallyApplied ? 'manually' : 'automatically'} applied`
+        `Audio profile ${isManuallyApplied ? 'manually' : 'automatically'} applied`
     );
 };
