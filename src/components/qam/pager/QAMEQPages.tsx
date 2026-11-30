@@ -283,7 +283,6 @@ export const QAMEQHomePage: FC = () => {
 
 export const QAMEQEditorPage: FC = () => {
     const [profiles, setProfiles] = useState<EQProfile[]>([]);
-    const [activeProfile, setActiveProfile] = useState('Default');
     const [selected, setSelected] = useState('Default');
     const [name, setName] = useState('');
     const [profileData, setProfileData] = useState<EQProfileData>(emptyProfileData());
@@ -296,7 +295,6 @@ export const QAMEQEditorPage: FC = () => {
     const refresh = useCallback(async () => {
         const result = await Backend.getEqProfiles();
         setProfiles(result.profiles);
-        setActiveProfile(result.active);
         return result;
     }, []);
 
@@ -376,7 +374,6 @@ export const QAMEQEditorPage: FC = () => {
             if (dspSettings) setDspSettings?.({ ...dspSettings, liveprog_file: selectedResult.path });
             triggerEelReload?.({});
             const refreshed = await refresh();
-            setActiveProfile(refreshed.active);
             setSelected(targetName);
             setName(targetName);
             setIsCreating(false);
