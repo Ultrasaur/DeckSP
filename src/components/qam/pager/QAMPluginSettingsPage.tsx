@@ -70,7 +70,7 @@ export const QAMPluginSettingsPage: FC<{}> = () => {
             const result = await Backend.updateDeckSPBuild(updateChannel);
             if (result.updated) {
                 setUpdateInstalled(true);
-                toast(`DeckSP v${result.version}`, 'Restart now.', 8000);
+                toast('DeckSP updated', `${updateChannel === 'stable' ? 'Stable release' : 'Testing build'}: ${result.version}. Restart now.`, 8000);
             } else {
                 toast('Update failed', 'See log', 8000);
             }
