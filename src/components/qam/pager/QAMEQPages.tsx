@@ -303,8 +303,8 @@ export const QAMEQEditorPage: FC = () => {
     const [profiles, setProfiles] = useState<EQProfile[]>([]);
     const [selected, setSelected] = useState('Default');
     const draft = useEQCreationDraft();
-    const [name, setName] = useState('');
-    const [profileData, setProfileData] = useState<EQProfileData>(emptyProfileData());
+    const [name, setName] = useState(draft.editor.name);
+    const [profileData, setProfileData] = useState<EQProfileData>({ filters: draft.editor.filters as EQFilter[] });
     const [editable, setEditable] = useState(true);
     const [isCreating, setIsCreating] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -337,8 +337,20 @@ export const QAMEQEditorPage: FC = () => {
 
 
     useEffect(() => {
-        refresh().then(result => load(result.active)).catch(error => toast('EQ profiles', String(error)));
+        if (draft.active) {
+            setName(draft.editor.name);
+            setProfileData({ filters: draft.editor.filters as EQFilter[] });
+            setIsCreating(true);
+        } else {
+            refresh().then(result => load(result.active)).catch(error => toast('EQ profiles', String(error)));
+        }
+    // Draft is intentionally restored only when the editor mounts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [refresh, load]);
+
+    useEffect(() => {
+        if (isCreating) eqCreationDraft.setEditor({ name, filters: profileData.filters });
+    }, [isCreating, name, profileData]);
 
     const options = useMemo(() => profiles.map(profile => ({ label: profile.name, data: profile.name })), [profiles]);
 
@@ -368,6 +380,7 @@ export const QAMEQEditorPage: FC = () => {
         // created as a copy and then adjusted without modifying the source.
         setName('');
         setProfileData(emptyProfileData());
+        eqCreationDraft.setEditor({ name: '', filters: [] });
         setIsCreating(true);
         setEditable(true);
         eqCreationDraft.begin();
