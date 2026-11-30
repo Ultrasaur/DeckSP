@@ -608,16 +608,56 @@ class Plugin:
         OnDisk.user.profiles.settings[ProfileSetting.USE_MANUAL] = useManual
     
     # general-frontend-call
+    def _get_eq_profile_preamp_settings(self, profile_name):
+        settings = OnDisk.user.settings.getSetting('eqProfilePreamp') or {}
+        profile_settings = settings.get(profile_name)
+        if not isinstance(profile_settings, dict):
+            profile_settings = {'preamp': 0.0, 'left_offset': 0.0}
+            settings[profile_name] = profile_settings
+            OnDisk.user.settings.setSetting('eqProfilePreamp', settings)
+        return profile_settings
+
+    def _save_eq_profile_preamp_value(self, profile_name, param_name, value):
+        if param_name not in ('preamp', 'left_offset'):
+            return
+        settings = OnDisk.user.settings.getSetting('eqProfilePreamp') or {}
+        profile_settings = settings.get(profile_name)
+        if not isinstance(profile_settings, dict):
+            profile_settings = {'preamp': 0.0, 'left_offset': 0.0}
+        profile_settings[param_name] = float(value)
+        settings[profile_name] = profile_settings
+        OnDisk.user.settings.setSetting('eqProfilePreamp', settings)
+
+    # general-frontend-call
     async def get_eel_params_and_desc(self, path, profileId):
-        if path == '': 
-            return { 'description': '', 'parameters': [] }
+        if path == '':
+            return {'description': '', 'parameters': []}
         self.eel_parser = EELParser(path, OnDisk.user.eel_cache.getSetting(path, {}), profileId)
+
+        # Preamp belongs to the selected EQ profile, not the active game profile.
+        # Keep it in plugin settings and reapply it after the regular EEL cache loads.
+        active_eq_profile = OnDisk.user.settings.getSetting('activeEqProfile') or 'Default'
+        profile_preamp = self._get_eq_profile_preamp_settings(active_eq_profile)
+        for parameter in self.eel_parser.parameters:
+            name = parameter['variable_name']
+            if name in ('preamp', 'left_offset'):
+                value = profile_preamp.get(name, parameter['default_value'])
+                try:
+                    value = float(value)
+                except (TypeError, ValueError):
+                    value = parameter['default_value']
+                value = max(parameter['min'], min(parameter['max'], value))
+                self.eel_parser.set_and_commit(name, value)
+
         self._update_eel_cache_and_reload_jdsp()
-        return { 'description': self.eel_parser.description, 'parameters': self.eel_parser.parameters }
-    
+        return {'description': self.eel_parser.description, 'parameters': self.eel_parser.parameters}
+
     # general-frontend-call
     async def set_eel_param(self, paramName, value):
         self.eel_parser.set_and_commit(paramName, value)
+        if paramName in ('preamp', 'left_offset'):
+            active_eq_profile = OnDisk.user.settings.getSetting('activeEqProfile') or 'Default'
+            self._save_eq_profile_preamp_value(active_eq_profile, paramName, value)
         self._update_eel_cache_and_reload_jdsp()
     
     # general-frontend-call
