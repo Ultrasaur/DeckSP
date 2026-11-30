@@ -16,7 +16,8 @@ export const EELDataProvider: FC17<{}> = ({ children }) => {
         (async () => {
             if (settings) {
                 setReady(false);
-                const res = await Backend.getEELParamsAndDesc(settings.liveprog_file, profileManager.activeProfileId).catch(e => e instanceof Error ? e : new Error('Caught exception in EEL data handler'));
+                const cacheProfileId = `${profileManager.activeProfileId}:${settings.liveprog_file}`;
+                const res = await Backend.getEELParamsAndDesc(settings.liveprog_file, cacheProfileId).catch(e => e instanceof Error ? e : new Error('Caught exception in EEL data handler'));
                 if (res instanceof Error) {
                     setError(res);
                     setData(undefined);
