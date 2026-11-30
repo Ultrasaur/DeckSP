@@ -38,6 +38,7 @@ class Setting(SettingDef):
     ENABLE_IN_DESKTOP = 'enableInDesktop'
     DSP_PAGE_ORDER = 'dspPageOrder'
     UPDATE_CHANNEL = 'updateChannel'
+    INSTALLED_TESTING_ASSET_DIGEST = 'installedTestingAssetDigest'
     DISABLE_PROFILE_TOAST = 'disableProfileToasts'
     RESTART_PIPELINE_ON_DEVICE = 'restartPipelineOnDeviceDetect'
 
@@ -739,7 +740,56 @@ class Plugin:
         
 
     # general-frontend-call
-    async def update_decksp_build(self, channel='stable'):
+    async def check_decksp_update(self, channel='stable'):
+        """Check the selected published release without downloading or installing it."""
+        if channel not in ('stable', 'testing'):
+            return wrap_error('Unsupported update channel')
+        try:
+            request = Request(
+                f'https://api.github.com/repos/Ultrasaur/DeckSP/releases/tags/{channel}',
+                headers={
+                    'Accept': 'application/vnd.github+json',
+                    'X-GitHub-Api-Version': '2022-11-28',
+                    'User-Agent': f'DeckSP-{channel}-updater'
+                }
+            )
+            with urlopen(request, timeout=30) as response:
+                release = json.loads(response.read(2 * 1024 * 1024 + 1).decode('utf-8'))
+            is_testing = channel == 'testing'
+            if (release.get('tag_name') != channel
+                    or release.get('draft')
+                    or bool(release.get('prerelease')) != is_testing):
+                raise RuntimeError(f'The published {channel} release metadata is not valid.')
+            asset = next((item for item in release.get('assets', []) if item.get('name') == 'DeckSP.zip'), None)
+            if not asset or not asset.get('browser_download_url'):
+                raise RuntimeError(f'The published {channel} release has no DeckSP.zip asset.')
+
+            if channel == 'stable':
+                match = re.search(r'([0-9]+[.][0-9]+[.][0-9]+)', release.get('name') or '')
+                if not match:
+                    raise RuntimeError('The stable release does not contain a semantic version number.')
+                latest_version = match.group(1)
+                update_available = compare_versions(latest_version, DECKSP_BUILD_ID) > 0
+            else:
+                latest_version = release.get('name') or 'Testing build'
+                latest_digest = asset.get('digest') or ''
+                installed_digest = OnDisk.user.settings.getSetting(Setting.INSTALLED_TESTING_ASSET_DIGEST) or ''
+                update_available = not installed_digest or latest_digest != installed_digest
+
+            return {
+                'channel': channel,
+                'current_version': DECKSP_BUILD_ID,
+                'latest_version': latest_version,
+                'update_available': update_available,
+                'reinstall_available': not update_available,
+                'release_url': release.get('html_url') or '',
+            }
+        except Exception as e:
+            log.exception(f'DeckSP {channel} update check failed')
+            return wrap_error(f'Update check failed: {e}')
+
+    # general-frontend-call
+    async def update_decksp_build(self, channel='stable', force_reinstall=False):
         """Download and safely install the selected stable or testing release."""
         if channel not in ('stable', 'testing'):
             return wrap_error('Unsupported update channel')
@@ -763,11 +813,25 @@ class Plugin:
                 raise RuntimeError('GitHub release metadata is unexpectedly large.')
             release = json.loads(release_data.decode('utf-8'))
 
-            if release.get('tag_name') != channel or bool(release.get('prerelease')) != is_testing:
+            if (release.get('tag_name') != channel or release.get('draft')
+                    or bool(release.get('prerelease')) != is_testing):
                 raise RuntimeError(f'The {channel} release metadata is not valid.')
             asset = next((item for item in release.get('assets', []) if item.get('name') == 'DeckSP.zip'), None)
             if asset is None or not asset.get('browser_download_url'):
-                raise RuntimeError('DeckSP.zip was not found in the stable release.')
+                raise RuntimeError(f'DeckSP.zip was not found in the {channel} release.')
+            release_version = release.get('name') or 'Testing build'
+            if channel == 'stable':
+                version_match = re.search(r'([0-9]+[.][0-9]+[.][0-9]+)', release.get('name') or '')
+                if not version_match:
+                    raise RuntimeError('The stable release does not contain a semantic version number.')
+                release_version = version_match.group(1)
+                if compare_versions(release_version, DECKSP_BUILD_ID) <= 0 and not force_reinstall:
+                    raise RuntimeError(f'No newer stable version is available. Current version: {DECKSP_BUILD_ID}. Use reinstall to install it again.')
+            elif not force_reinstall:
+                latest_digest = asset.get('digest') or ''
+                installed_digest = OnDisk.user.settings.getSetting(Setting.INSTALLED_TESTING_ASSET_DIGEST) or ''
+                if installed_digest and latest_digest == installed_digest:
+                    raise RuntimeError('No newer testing build is available. Use reinstall to install it again.')
             if asset.get('size', 0) > max_archive_size:
                 raise RuntimeError('The update archive is unexpectedly large.')
 
@@ -909,6 +973,8 @@ class Plugin:
 
             # Keep the JamesDSP Liveprog copy in sync immediately after updating
             # the bundled asset. init_user() repeats this check on the next startup.
+            if channel == 'testing' and asset.get('digest'):
+                OnDisk.user.settings.setSetting(Setting.INSTALLED_TESTING_ASSET_DIGEST, asset['digest'])
             eq_script_synced = self._install_bundled_eel_script()
             log.info(
                 f'DeckSP {channel} build installed. '
@@ -917,7 +983,7 @@ class Plugin:
             )
             return {
                 'updated': True,
-                'version': release.get('name') or release.get('tag_name') or DECKSP_BUILD_ID,
+                'version': release_version,
                 'eq_script_synced': eq_script_synced,
                 'restart_required': True
             }
