@@ -610,10 +610,14 @@ class Plugin:
         OnDisk.user.profiles.settings[ProfileSetting.USE_MANUAL] = useManual
     
     # general-frontend-call
-    def _get_eq_profile_preamp_settings(self, profile_name):
+    def _get_eq_profile_preamp_settings(self, profile_name, defaults=None):
         profile_settings = OnDisk.user.eq_profile_preamp.getSetting(profile_name)
         if not isinstance(profile_settings, dict):
-            profile_settings = {'preamp': 0.0, 'left_offset': 0.0}
+            defaults = defaults or {}
+            profile_settings = {
+                'preamp': float(defaults.get('preamp', 0.0)),
+                'left_offset': float(defaults.get('left_offset', 0.0))
+            }
             OnDisk.user.eq_profile_preamp.setMultipleSettings({profile_name: profile_settings})
         return profile_settings
 
@@ -635,7 +639,12 @@ class Plugin:
         # Preamp belongs to the selected EQ profile, not the active game profile.
         # Keep it in plugin settings and reapply it after the regular EEL cache loads.
         active_eq_profile = OnDisk.user.settings.getSetting('activeEqProfile') or 'Default'
-        profile_preamp = self._get_eq_profile_preamp_settings(active_eq_profile)
+        legacy_preamp = {
+            parameter['variable_name']: parameter['current_value']
+            for parameter in self.eel_parser.parameters
+            if parameter['variable_name'] in ('preamp', 'left_offset')
+        }
+        profile_preamp = self._get_eq_profile_preamp_settings(active_eq_profile, legacy_preamp)
         for parameter in self.eel_parser.parameters:
             name = parameter['variable_name']
             if name in ('preamp', 'left_offset'):
