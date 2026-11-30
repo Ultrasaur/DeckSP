@@ -16,6 +16,8 @@ export const QAMPluginSettingsPage: FC<{}> = () => {
     const [isUpdating, setIsUpdating] = useState(false);
     const [updateInstalled, setUpdateInstalled] = useState(false);
     const [isCheckingEqScript, setIsCheckingEqScript] = useState(false);
+    const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+    const [updateCheck, setUpdateCheck] = useState<{ update_available: boolean; reinstall_available: boolean; latest_version: string } | null>(null);
     const updateChannel = data?.settings?.updateChannel ?? 'stable';
 
     const setDesktopEQ = async (enabled: boolean) => {
@@ -32,6 +34,8 @@ export const QAMPluginSettingsPage: FC<{}> = () => {
     const changeUpdateChannel = async () => {
         if (!data || !setData || isUpdating) return;
         const nextChannel = updateChannel === 'stable' ? 'testing' : 'stable';
+        setUpdateCheck(null);
+        setUpdateInstalled(false);
         try {
             const result = await PluginManager.updateSettings({ updateChannel: nextChannel }, true);
             if (result instanceof Error) throw result;
@@ -63,14 +67,34 @@ export const QAMPluginSettingsPage: FC<{}> = () => {
         }
     };
 
+    const checkUpdate = async () => {
+        if (isCheckingUpdate || isUpdating) return;
+        setIsCheckingUpdate(true);
+        setUpdateCheck(null);
+        try {
+            const result = await Backend.checkDeckSPUpdate(updateChannel);
+            setUpdateCheck(result);
+            if (result.update_available) {
+                toast('Update available', `${result.latest_version} is ready to install.`, 8000);
+            } else {
+                toast('No new version', `Current release: ${result.latest_version}. You can reinstall it.`, 8000);
+            }
+        } catch (error: any) {
+            toast('Update check failed', String(error?.message ?? error ?? 'See log').slice(0, 90), 8000);
+        } finally {
+            setIsCheckingUpdate(false);
+        }
+    };
+
     const installUpdate = async () => {
-        if (isUpdating || updateInstalled) return;
+        if (isUpdating || updateInstalled || !updateCheck) return;
         setIsUpdating(true);
         try {
-            const result = await Backend.updateDeckSPBuild(updateChannel);
+            const forceReinstall = !updateCheck.update_available;
+            const result = await Backend.updateDeckSPBuild(updateChannel, forceReinstall);
             if (result.updated) {
                 setUpdateInstalled(true);
-                toast('DeckSP updated', `${updateChannel === 'stable' ? 'Stable release' : 'Testing build'}: ${result.version}. Restart now.`, 8000);
+                toast(forceReinstall ? 'DeckSP reinstalled' : 'DeckSP updated', `${updateChannel === 'stable' ? 'Stable release' : 'Testing build'}: ${result.version}. Restart now.`, 8000);
             } else {
                 toast('Update failed', 'See log', 8000);
             }
@@ -125,12 +149,22 @@ export const QAMPluginSettingsPage: FC<{}> = () => {
                 </PanelSectionRow>
                 <PanelSectionRow>
                     <ButtonItem
-                        description={updateInstalled ? '' : isUpdating ? 'Installing update...' : `Install latest ${updateChannel} update.`}
+                        description={isCheckingUpdate ? 'Checking GitHub releases...' : 'Check the selected release channel for a newer version.'}
                         layout='below'
-                        disabled={isUpdating || updateInstalled}
+                        disabled={isCheckingUpdate || isUpdating}
+                        onClick={checkUpdate}
+                    >
+                        {isCheckingUpdate ? 'Checking...' : 'Check for updates'}
+                    </ButtonItem>
+                </PanelSectionRow>
+                <PanelSectionRow>
+                    <ButtonItem
+                        description={!updateCheck ? 'Check for updates first.' : isUpdating ? 'Installing...' : updateCheck.update_available ? `Install new version ${updateCheck.latest_version}.` : `No newer version. Reinstall ${updateCheck.latest_version} if needed.`}
+                        layout='below'
+                        disabled={!updateCheck || isUpdating || updateInstalled}
                         onClick={installUpdate}
                     >
-                        {updateInstalled ? 'Restart now' : isUpdating ? 'Updating...' : 'Update DeckSP'}
+                        {updateInstalled ? 'Restart now' : isUpdating ? 'Installing...' : !updateCheck ? 'Update DeckSP' : updateCheck.update_available ? 'Install update' : 'Reinstall current version'}
                     </ButtonItem>
                 </PanelSectionRow>
                 <PanelSectionRow>
