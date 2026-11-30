@@ -394,7 +394,7 @@ class Plugin:
             return wrap_error(e)
 
     # general-frontend-call
-    async def save_eq_profile(self, name, script):
+    async def save_eq_profile(self, name, script, preamp_settings=None):
         try:
             name = self._safe_eq_profile_name(name)
             if not isinstance(script, str) or len(script.encode('utf-8')) > 262144:
@@ -412,6 +412,13 @@ class Plugin:
             if name in deleted_profiles:
                 deleted_profiles.remove(name)
                 OnDisk.user.settings.setSetting('deletedEqProfiles', deleted_profiles)
+            if isinstance(preamp_settings, dict):
+                OnDisk.user.eq_profile_preamp.setMultipleSettings({name: {
+                    'preamp': float(preamp_settings.get('preamp', 0.0)),
+                    'left_offset': float(preamp_settings.get('left_offset', 0.0))
+                }})
+            else:
+                OnDisk.user.eq_profile_preamp.setMultipleSettings({name: {'preamp': 0.0, 'left_offset': 0.0}})
             active = OnDisk.user.settings.getSetting('activeEqProfile') or 'Default'
             return {'name': name, 'saved': True, 'active': active == name}
         except Exception as e:
