@@ -1,5 +1,5 @@
 import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ButtonItem, Dropdown, Field, PanelSection, PanelSectionRow, SingleDropdownOption, TextField, showModal } from '@decky/ui';
+import { ButtonItem, Dropdown, Field, Menu, MenuItem, PanelSection, PanelSectionRow, SingleDropdownOption, TextField, showContextMenu, showModal } from '@decky/ui';
 import { Backend } from '../../../controllers/Backend';
 import { useDspSettingsContext, useEELDataContext, useEELTriggerContext } from '../../../hooks/contextHooks';
 import { EQProfile, EQProfilesData } from '../../../types/types';
@@ -546,12 +546,25 @@ export const QAMEQEditorPage: FC = () => {
                                     focusable={true}
                                     onChange={option => updateFilter(filter.id, { channel: option.data as FilterChannel })}
                                 />
-                                <Dropdown
-                                    rgOptions={FILTER_TYPES}
-                                    selectedOption={filter.type}
-                                    focusable={true}
-                                    onChange={option => updateFilter(filter.id, { type: option.data as FilterType })}
-                                />
+                                <ButtonItem
+                                    layout='below'
+                                    onClick={event => showContextMenu(
+                                        <Menu label='Filter type'>
+                                            {FILTER_TYPES.map(option => (
+                                                <MenuItem
+                                                    key={option.data}
+                                                    selected={filter.type === option.data}
+                                                    onClick={() => updateFilter(filter.id, { type: option.data })}
+                                                >
+                                                    {option.label}
+                                                </MenuItem>
+                                            ))}
+                                        </Menu>,
+                                        event.currentTarget
+                                    )}
+                                >
+                                    {FILTER_TYPES.find(option => option.data === filter.type)?.label ?? 'Peaking'}
+                                </ButtonItem>
                             </Field>
                         </PanelSectionRow>
                         <PanelSectionRow>
