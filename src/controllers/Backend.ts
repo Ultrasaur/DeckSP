@@ -20,7 +20,7 @@ export type PluginGetEELParamsAndDescMethod = 'get_eel_params_and_desc';
 export type PluginSetEELParamMethod = 'set_eel_param';
 export type PluginResetEELParamsMethod = 'reset_eel_params';
 export type PluginGetVdcDbSelectionsMethod = 'get_vdc_db_selections';
-export type PluginUpdateTestingBuildMethod = 'update_testing_build';
+export type PluginUpdateDeckSPBuildMethod = 'update_decksp_build';
 export type PluginGetEqScriptDiagnosticsMethod = 'get_eq_script_diagnostics';
 export type PluginSetVdcDbSelectionMethod = 'set_vdc_db_selection';
 export type PluginGetEqProfilesMethod = 'get_eq_profiles';
@@ -46,7 +46,7 @@ export type PluginMethod =
     PluginResetEELParamsMethod |
     PluginGetVdcDbSelectionsMethod |
     PluginSetVdcDbSelectionMethod |
-    PluginUpdateTestingBuildMethod |
+    PluginUpdateDeckSPBuildMethod |
     PluginGetEqScriptDiagnosticsMethod |
     PluginGetEqProfilesMethod |
     PluginGetEqProfileScriptMethod |
@@ -56,7 +56,8 @@ export type PluginMethod =
 
 export type PluginMethodArgs<Method extends PluginMethod> =
     Method extends PluginInitUserMethod ? [userId: string, accountName: string, personaName: string] :
-    Method extends PluginStartJDSPMethod | PluginKillJDSPMethod | PluginRelinkPW | PluginFlatpakRepairMethod | PluginResetEELParamsMethod | PluginGetStaticDataMethod | PluginGetVdcDbSelectionsMethod | PluginUpdateTestingBuildMethod | PluginGetEqProfilesMethod ? [] :
+    Method extends PluginStartJDSPMethod | PluginKillJDSPMethod | PluginRelinkPW | PluginFlatpakRepairMethod | PluginResetEELParamsMethod | PluginGetStaticDataMethod | PluginGetVdcDbSelectionsMethod | PluginGetEqProfilesMethod ? [] :
+    Method extends PluginUpdateDeckSPBuildMethod ? [channel: 'stable' | 'testing'] :
     Method extends PluginSetSettingMethod ? [settings: Partial<PluginSettings>] :
     Method extends PluginSetAppWatchMethod ? [appId: string, watch: boolean] :
     Method extends PluginInitProfilesMethod ? [globalPreset: string, userId: string] :
@@ -207,8 +208,8 @@ export class Backend {
     static async resetEELParams() {
         return await this.callPlugin('reset_eel_params');
     }
-    static async updateTestingBuild() {
-        return await this.callPlugin('update_testing_build');
+    static async updateDeckSPBuild(channel: 'stable' | 'testing') {
+        return await this.callPlugin('update_decksp_build', channel);
     }
     static async getEqProfiles() {\n        return await this.callPlugin('get_eq_profiles');\n    }\n    static async getEqProfileScript(name: string) {\n        return await this.callPlugin('get_eq_profile_script', name);\n    }\n    static async selectEqProfile(name: string) {\n        return await this.callPlugin('select_eq_profile', name);\n    }\n    static async saveEqProfile(name: string, script: string, preamp?: { preamp: number; left_offset: number }) {
         return await this.callPlugin('save_eq_profile', name, script, preamp);
