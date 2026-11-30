@@ -179,29 +179,31 @@ type EQNumberFieldProps = {
     onCommit: (value: number) => void;
 };
 
-// Keep the text being edited locally. Committing every keystroke makes Steam's
-// Game Mode text field lose its editable intermediate value during React updates.
+// Keep the native text field uncontrolled while editing. Updating its value
+// on every keystroke can make SteamOS Game Mode drop keyboard input.
+const UncontrolledTextField = TextField as FC<any>;
+
 const EQNumberField: FC<EQNumberFieldProps> = ({ value, min, max, onCommit }) => {
-    const [draft, setDraft] = useState(String(value));
+    const [resetKey, setResetKey] = useState(0);
 
-    useEffect(() => setDraft(String(value)), [value]);
+    const commit = (event: React.FocusEvent<HTMLInputElement>) => {
+        const raw = event.currentTarget.value.trim();
+        const parsed = raw === '' ? Number.NaN : Number(raw);
 
-    const commit = () => {
-        const parsed = draft.trim() === '' ? Number.NaN : Number(draft);
-        if (!Number.isFinite(parsed)) {
-            setDraft(String(value));
-            return;
-        }
+        // Remount after editing so invalid input and clamped values are displayed
+        // from the committed profile value, without controlling each keystroke.
+        setResetKey(current => current + 1);
+
+        if (!Number.isFinite(parsed)) return;
 
         const next = Math.min(max, Math.max(min, parsed));
-        setDraft(String(next));
         onCommit(next);
     };
 
     return (
-        <TextField
-            value={draft}
-            onChange={event => setDraft(event.target.value)}
+        <UncontrolledTextField
+            key={`${value}:${resetKey}`}
+            defaultValue={String(value)}
             onBlur={commit}
         />
     );
