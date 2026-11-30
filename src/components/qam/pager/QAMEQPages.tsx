@@ -218,6 +218,12 @@ const EQNumberField: FC<EQNumberFieldProps> = ({ value, min, max, onCommit }) =>
                 latest.current = event.target.value;
                 setDraft(event.target.value);
             }}
+            onKeyDown={event => {
+                if (event.key === 'Enter' || event.key === 'NumpadEnter') {
+                    event.preventDefault();
+                    event.currentTarget.blur();
+                }
+            }}
             onBlur={commit}
         />
     );
@@ -530,11 +536,13 @@ export const QAMEQEditorPage: FC = () => {
                                 <Dropdown
                                     rgOptions={CHANNELS}
                                     selectedOption={filter.channel}
+                                    focusable={true}
                                     onChange={option => updateFilter(filter.id, { channel: option.data as FilterChannel })}
                                 />
                                 <Dropdown
                                     rgOptions={FILTER_TYPES}
                                     selectedOption={filter.type}
+                                    focusable={true}
                                     onChange={option => updateFilter(filter.id, { type: option.data as FilterType })}
                                 />
                             </Field>
