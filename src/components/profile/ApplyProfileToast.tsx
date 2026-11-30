@@ -20,4 +20,4 @@ const ApplyProfileToastTitle: FC<ApplyProfileToastTitleProps> = ({ profile, prof
     );
 };
 
-export const ToastAppliedProfile = (profile: Profile<ProfileType>, profileManager: ProfileManager, isManuallyApplied?: boolean) => toast(<ApplyProfileToastTitle profile={profile} profileManager={profileManager} />, `${isManuallyApplied ? 'Manually' : 'Automatically'} Applied ${PLUGIN_NAME} profile`);
+export const ToastAppliedProfile = (profile: Profile<ProfileType>, profileManager: ProfileManager, isManuallyApplied?: boolean) => toast(<ApplyProfileToastTitle profile={profile} profileManager={profileManager} />, `${profile.name} — ${isManuallyApplied ? 'manually' : 'automatically'} applied`);
