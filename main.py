@@ -784,8 +784,9 @@ class Plugin:
                         with open(source_path, 'rb') as source, open(destination, 'wb') as target:
                             shutil.copyfileobj(source, target)
                         installed_count += 1
-                except Exception:
+                except Exception as update_error:
                     log.exception('DeckSP file update failed; restoring original files')
+                    rollback_failures = []
                     for index in range(installed_count, -1, -1):
                         if index >= len(update_files):
                             continue
@@ -799,8 +800,18 @@ class Plugin:
                             else:
                                 with open(backup_path, 'rb') as source, open(destination, 'wb') as target:
                                     shutil.copyfileobj(source, target)
-                        except Exception:
-                            log.exception(f'Failed to restore {"/".join(relative_parts)}')
+                        except Exception as rollback_error:
+                            rollback_failures.append("/".join(relative_parts))
+                            log.exception(
+                                f'Failed to restore {"/".join(relative_parts)}: {rollback_error}'
+                            )
+                    if rollback_failures:
+                        stage = 'rolling back update'
+                        failed_paths = ', '.join(rollback_failures)
+                        raise RuntimeError(
+                            f'Update failed and rollback could not restore '
+                            f'{len(rollback_failures)} file(s): {failed_paths}'
+                        ) from update_error
                     raise
 
             # Keep the JamesDSP Liveprog copy in sync immediately after updating
@@ -825,6 +836,7 @@ class Plugin:
                 'validating the ZIP archive': ('UPD-003', 'archive'),
                 'preparing update in DeckSP runtime storage': ('UPD-007', 'prepare'),
                 'installing updated plugin files': ('UPD-004', 'install'),
+                'rolling back update': ('UPD-005', 'rollback'),
             }
             code, label = stage_codes.get(stage, ('UPD-006', 'update'))
             if isinstance(e, PermissionError):
