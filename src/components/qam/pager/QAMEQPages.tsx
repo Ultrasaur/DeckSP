@@ -529,6 +529,7 @@ export const QAMEQEditorPage: FC = () => {
                 {!isCreating && <PanelSectionRow>
                     <ButtonItem layout='below' disabled={busy || selected === 'Default' || selectedProfile?.built_in} onClick={deleteSelected}>Delete profile</ButtonItem>
                 </PanelSectionRow>}
+                <PanelSectionRow><ButtonItem layout='below' disabled={busy || !editable} onClick={addFilter}>Add filter</ButtonItem></PanelSectionRow>
                 {profileData.filters.map((filter, index) => (
                     <PanelSection key={filter.id}>
                         <PanelSectionRow>
@@ -567,7 +568,6 @@ export const QAMEQEditorPage: FC = () => {
                         </PanelSectionRow>
                     </PanelSection>
                 ))}
-                <PanelSectionRow><ButtonItem layout='below' disabled={busy || !editable} onClick={addFilter}>Add filter</ButtonItem></PanelSectionRow>
             </PanelSection>
         </QAMPage>
     );
