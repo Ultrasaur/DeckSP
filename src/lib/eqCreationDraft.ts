@@ -10,7 +10,7 @@ export const eqCreationDraft = {
     setEditor(editor: { name: string; filters: any[] }) { state = { ...state, editor }; notify(); },
     setPreamp(name: 'preamp' | 'left_offset', value: number) { state = { ...state, preamp: { ...state.preamp, [name]: value } }; notify(); },
     finish() { state = initial; notify(); },
-    subscribe(listener: () => void) { listeners.add(listener); return () => listeners.delete(listener); },
+    subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     getSnapshot() { return state; }
 };
 export function useEQCreationDraft() {
