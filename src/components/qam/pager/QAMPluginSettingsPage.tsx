@@ -16,6 +16,7 @@ export const QAMPluginSettingsPage: FC<{}> = () => {
     const [isUpdating, setIsUpdating] = useState(false);
     const [updateInstalled, setUpdateInstalled] = useState(false);
     const [isCheckingEqScript, setIsCheckingEqScript] = useState(false);
+    const updateChannel = data?.settings?.updateChannel ?? 'stable';
 
     const setDesktopEQ = async (enabled: boolean) => {
         if (!data || !setData) return;
@@ -25,6 +26,19 @@ export const QAMPluginSettingsPage: FC<{}> = () => {
             toast('Desktop Mode EQ', enabled ? 'Enabled' : 'Disabled');
         } catch (error) {
             toast('Desktop Mode EQ', `Could not save: ${String(error).slice(0, 70)}`);
+        }
+    };
+
+    const changeUpdateChannel = async () => {
+        if (!data || !setData || isUpdating) return;
+        const nextChannel = updateChannel === 'stable' ? 'testing' : 'stable';
+        try {
+            const result = await PluginManager.updateSettings({ updateChannel: nextChannel }, true);
+            if (result instanceof Error) throw result;
+            setData({ ...data, settings: { ...data.settings, updateChannel: nextChannel } });
+            toast('Update channel', nextChannel === 'stable' ? 'Stable releases' : 'Testing builds');
+        } catch (error) {
+            toast('Update channel', `Could not save: ${String(error).slice(0, 70)}`);
         }
     };
 
@@ -49,11 +63,11 @@ export const QAMPluginSettingsPage: FC<{}> = () => {
         }
     };
 
-    const installStableUpdate = async () => {
+    const installUpdate = async () => {
         if (isUpdating || updateInstalled) return;
         setIsUpdating(true);
         try {
-            const result = await Backend.updateTestingBuild();
+            const result = await Backend.updateDeckSPBuild(updateChannel);
             if (result.updated) {
                 setUpdateInstalled(true);
                 toast(`DeckSP v${result.version}`, 'Restart now.', 8000);
@@ -101,10 +115,20 @@ export const QAMPluginSettingsPage: FC<{}> = () => {
                 </PanelSectionRow>
                 <PanelSectionRow>
                     <ButtonItem
-                        description={updateInstalled ? '' : isUpdating ? 'Installing update...' : 'Install stable update.'}
+                        description='Choose stable releases or testing builds.'
+                        layout='below'
+                        disabled={isUpdating}
+                        onClick={changeUpdateChannel}
+                    >
+                        Update channel: {updateChannel === 'stable' ? 'Stable' : 'Testing'}
+                    </ButtonItem>
+                </PanelSectionRow>
+                <PanelSectionRow>
+                    <ButtonItem
+                        description={updateInstalled ? '' : isUpdating ? 'Installing update...' : `Install latest ${updateChannel} update.`}
                         layout='below'
                         disabled={isUpdating || updateInstalled}
-                        onClick={installStableUpdate}
+                        onClick={installUpdate}
                     >
                         {updateInstalled ? 'Restart now' : isUpdating ? 'Updating...' : 'Update DeckSP'}
                     </ButtonItem>
