@@ -30,7 +30,7 @@ export const EELDataProvider: FC17<{}> = ({ children }) => {
     }, [settings?.liveprog_file, profileManager.activeProfileId, trigger]);
 
     return (
-        <EELDataContext.Provider value={{ ready, data, error }}>
+        <EELDataContext.Provider value={{ ready, setReady, data, setData, error, setError }}>
             <EELTriggerContext.Provider value={{ data: trigger, setData: setTrigger }}>
                 {children}
             </EELTriggerContext.Provider>
