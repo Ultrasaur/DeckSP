@@ -376,8 +376,7 @@ export const QAMEQEditorPage: FC = () => {
     };
 
     const createProfile = () => {
-        // Start from the currently displayed EQ curve, so a new profile can be
-        // created as a copy and then adjusted without modifying the source.
+        // Begin with an empty profile; the currently active Liveprog stays untouched.
         setName('');
         setProfileData(emptyProfileData());
         eqCreationDraft.setEditor({ name: '', filters: [] });
