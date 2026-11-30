@@ -273,11 +273,11 @@ export const QAMEQHomePage: FC = () => {
             <PanelSection title='Equalizer'>
                 {draft.active && <PanelSectionRow><Field label='Creating a new EQ profile' description='Temporary preamp values are being prepared. The currently active profile remains unchanged until you confirm creation.' /></PanelSectionRow>}
                 <PanelSectionRow><ParameterToggle parameter='liveprog_enable' /></PanelSectionRow>
-                <PanelSectionRow>
+                {!draft.active && <PanelSectionRow>
                     <Field label='EQ profile' childrenLayout='below'>
                         <Dropdown rgOptions={options} selectedOption={profiles?.active} onChange={selectProfile} disabled={busy || !profiles} />
                     </Field>
-                </PanelSectionRow>
+                </PanelSectionRow>}
                 {ready && eelData?.parameters
                     .filter(parameter => parameter.variable_name === 'preamp' || parameter.variable_name === 'left_offset')
                     .map(parameter => (
@@ -402,7 +402,10 @@ export const QAMEQEditorPage: FC = () => {
         const script = generateEELScript(targetName, profileData);
         setBusy(true);
         try {
-            await Backend.saveEqProfile(targetName, script, draft.preamp);
+            // Read directly from the shared draft store so the latest slider
+            // positions are saved even if React has not rendered the last update.
+            const preampToSave = eqCreationDraft.getSnapshot().preamp;
+            await Backend.saveEqProfile(targetName, script, preampToSave);
             const selectedResult = await Backend.selectEqProfile(targetName);
             if (dspSettings) setDspSettings?.({ ...dspSettings, liveprog_file: selectedResult.path });
             triggerEelReload?.({});
@@ -455,11 +458,11 @@ export const QAMEQEditorPage: FC = () => {
         <QAMPage dataProvider='dsp'>
             <PanelSection title='Create / edit EQ'>
                 {isCreating && <PanelSectionRow><Field label='New profile draft' description='The previous profile is still active. Its sound will not change until you confirm creation.' /></PanelSectionRow>}
-                <PanelSectionRow>
+                {!isCreating && <PanelSectionRow>
                     <Field label='Profile to edit' childrenLayout='below'>
                         <Dropdown rgOptions={options} selectedOption={selected} onChange={option => load(String(option.data))} disabled={busy} />
                     </Field>
-                </PanelSectionRow>
+                </PanelSectionRow>}
                 <PanelSectionRow>
                     <Field label='Profile name' childrenLayout='below'>
                         <EQNameField value={name} onChange={setName} placeholder='New profile name' />
