@@ -1,5 +1,5 @@
 import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ButtonItem, Dropdown, Field, PanelSection, PanelSectionRow, SingleDropdownOption, TextField, showModal } from '@decky/ui';
+import { ButtonItem, Dropdown, Field, PanelSection, PanelSectionRow, SingleDropdownOption, showModal } from '@decky/ui';
 import { Backend } from '../../../controllers/Backend';
 import { useDspSettingsContext, useEELDataContext, useEELTriggerContext } from '../../../hooks/contextHooks';
 import { EQProfile, EQProfilesData } from '../../../types/types';
