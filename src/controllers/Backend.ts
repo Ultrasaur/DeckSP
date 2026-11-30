@@ -65,7 +65,7 @@ export type PluginMethodArgs<Method extends PluginMethod> =
     Method extends PluginSetEELParamMethod ? [paramName: string, value: number] :
     Method extends PluginSetVdcDbSelectionMethod ? [vdcId: string, presetName: string] :
     Method extends PluginSelectEqProfileMethod | PluginDeleteEqProfileMethod | PluginGetEqProfileScriptMethod ? [name: string] :
-    Method extends PluginSaveEqProfileMethod ? [name: string, script: string] :
+    Method extends PluginSaveEqProfileMethod ? [name: string, script: string, preamp?: { preamp: number; left_offset: number }] :
     never;
 
 export type PluginMethodResponse<Method extends PluginMethod> =
