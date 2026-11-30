@@ -1,22 +1,23 @@
 import { FC } from 'react';
-import { ProfileIcon } from './ProfileIcon';
-import { Profile, ProfileType } from '../../types/types';
-import { ProfileManager } from '../../controllers/ProfileManager';
 import { toast } from '../../lib/utils';
+import { Backend } from '../../controllers/Backend';
 
-interface ApplyProfileToastTitleProps {
-    profile: Profile<ProfileType>;
-    profileManager: ProfileManager;
-}
+const AppliedEQProfileTitle: FC<{ name: string }> = ({ name }) => (
+    <div style={{ gap: '4px', display: 'flex', alignItems: 'center' }}>
+        EQ profile: {name}
+    </div>
+);
 
-const ApplyProfileToastTitle: FC<ApplyProfileToastTitleProps> = ({ profile, profileManager }) => {
-
-    return (
-        <div style={{ gap: '4px', display: 'flex', alignItems: 'center' }}>
-            Applied Profile: {profile.name}
-            <ProfileIcon profileId={profile.id} profileManager={profileManager} size='14px' />
-        </div>
+export const ToastAppliedProfile = async (_profile: unknown, _profileManager: unknown, isManuallyApplied?: boolean) => {
+    let eqProfileName = 'Default';
+    try {
+        const profiles = await Backend.getEqProfiles();
+        eqProfileName = profiles?.active || 'Default';
+    } catch {
+        // Keep the notification useful even if profile lookup temporarily fails.
+    }
+    toast(
+        <AppliedEQProfileTitle name={eqProfileName} />,
+        `EQ profile active — audio profile ${isManuallyApplied ? 'manually' : 'automatically'} applied`
     );
 };
-
-export const ToastAppliedProfile = (profile: Profile<ProfileType>, profileManager: ProfileManager, isManuallyApplied?: boolean) => toast(<ApplyProfileToastTitle profile={profile} profileManager={profileManager} />, `${profile.name} — ${isManuallyApplied ? 'manually' : 'automatically'} applied`);
