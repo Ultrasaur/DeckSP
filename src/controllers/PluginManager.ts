@@ -136,6 +136,15 @@ export class PluginManager {
         });
     }
 
+    static async setDesktopModeEnabled(enabled: boolean) {
+        const result = await this.updateSettings({ enableInDesktop: enabled }, true);
+        if (result instanceof Error) throw result;
+        if (this.isDesktopUI()) {
+            if (enabled) await this.start();
+            else await this.killJDSP();
+        }
+    }
+
     static updateSettings(newSettings: Partial<PluginSettings>, waitForErrorCheck?: boolean) {
         const setPromise = Backend.setPluginSettings(newSettings).catch(e => useError(`Problem setting settings with data: ${JSON.stringify(newSettings)}`, e));
         const prev = this.promises.pluginSettings;
