@@ -20,8 +20,6 @@ type EQFilter = {
     q: number;
 };
 type EQProfileData = {
-    preamp: number;
-    left_offset: number;
     filters: EQFilter[];
 };
 
@@ -41,8 +39,6 @@ function parseProfileData(script: string): EQProfileData | undefined {
         const parsed = JSON.parse(match[1]);
         if (!Array.isArray(parsed.filters)) return undefined;
         return {
-            preamp: Number(parsed.preamp) || 0,
-            left_offset: Number(parsed.left_offset) || 0,
             filters: parsed.filters.map((filter: any, index: number) => ({
                 id: Number(filter.id) || index + 1,
                 channel: filter.channel === 'R' ? 'R' : 'L',
@@ -62,14 +58,14 @@ function generateEELScript(profileName: string, data: EQProfileData): string {
         '// DeckSP generated parametric stereo EQ',
         `desc: ${profileName.replace(/[\r\n]/g, ' ')}`,
         'author: DeckSP EQ Editor',
-        `// DECKSP_EQ_DATA: ${JSON.stringify(data)}`,
+        `// DECKSP_EQ_DATA: ${JSON.stringify({ filters: data.filters })}`,
         '',
-        `preamp:${data.preamp}<-12,12,0.1>Global preamp (dB)`,
-        `left_offset:${data.left_offset}<-12,12,0.1>Additional left preamp (dB)`,
+        'preamp:0<-12,12,0.1>Global preamp (dB)',
+        'left_offset:0<-12,12,0.1>Additional left preamp (dB)',
         '',
         '@init',
-        `preamp = ${data.preamp};`,
-        `left_offset = ${data.left_offset};`,
+        'preamp = 0;',
+        'left_offset = 0;',
         ''
     ];
 
@@ -170,7 +166,7 @@ function generateEELScript(profileName: string, data: EQProfileData): string {
     return lines.join('\n');
 }
 
-const emptyProfileData = (): EQProfileData => ({ preamp: 0, left_offset: 0, filters: [] });
+const emptyProfileData = (): EQProfileData => ({ filters: [] });
 
 type EQNumberFieldProps = {
     value: number;
@@ -296,7 +292,6 @@ export const QAMEQEditorPage: FC = () => {
     const [busy, setBusy] = useState(false);
     const { setData: triggerEelReload } = useEELTriggerContext();
     const { data: dspSettings, setData: setDspSettings } = useDspSettingsContext();
-    const { data: eelData } = useEELDataContext();
 
     const refresh = useCallback(async () => {
         const result = await Backend.getEqProfiles();
@@ -373,14 +368,7 @@ export const QAMEQEditorPage: FC = () => {
             toast('EQ profile', 'A profile with this name already exists');
             return;
         }
-        const currentPreamp = selected === activeProfile ? eelData?.parameters.find(parameter => parameter.variable_name === 'preamp')?.current_value : undefined;
-        const currentLeftOffset = selected === activeProfile ? eelData?.parameters.find(parameter => parameter.variable_name === 'left_offset')?.current_value : undefined;
-        const dataToSave = {
-            ...profileData,
-            preamp: currentPreamp ?? profileData.preamp,
-            left_offset: currentLeftOffset ?? profileData.left_offset
-        };
-        const script = generateEELScript(targetName, dataToSave);
+        const script = generateEELScript(targetName, profileData);
         setBusy(true);
         try {
             await Backend.saveEqProfile(targetName, script);
@@ -392,7 +380,7 @@ export const QAMEQEditorPage: FC = () => {
             setSelected(targetName);
             setName(targetName);
             setIsCreating(false);
-            setProfileData(dataToSave);
+            setProfileData(profileData);
             setEditable(true);
             toast('EQ profile', 'Saved');
         } catch (error) {
