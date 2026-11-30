@@ -9,11 +9,23 @@ import { PLUGIN_VERSION } from '../../../defines/constants';
 import { Backend } from '../../../controllers/Backend';
 import { toast } from '../../../lib/utils';
 import { PluginManager } from '../../../controllers/PluginManager';
+import { WaitToggle } from '../../waitable/WaitToggle';
 
 export const QAMPluginSettingsPage: FC<{}> = () => {
-    const { data } = usePluginStateContext();
+    const { data, setData } = usePluginStateContext();
     const [isUpdating, setIsUpdating] = useState(false);
     const [isCheckingEqScript, setIsCheckingEqScript] = useState(false);
+
+    const setDesktopEQ = async (enabled: boolean) => {
+        if (!data || !setData) return;
+        try {
+            await PluginManager.setDesktopModeEnabled(enabled);
+            setData({ ...data, settings: { ...data.settings, enableInDesktop: enabled } });
+            toast('Desktop Mode EQ', enabled ? 'Enabled' : 'Disabled');
+        } catch (error) {
+            toast('Desktop Mode EQ', `Could not save: ${String(error).slice(0, 70)}`);
+        }
+    };
 
     const checkEqScript = async () => {
         if (isCheckingEqScript) return;
@@ -62,6 +74,16 @@ export const QAMPluginSettingsPage: FC<{}> = () => {
         <QAMPage dataProvider='plugin' className='main-page'>
             <WarningMessages />
             {!data?.jdspInstall ? <FixFlatpak /> : null}
+            <PanelSection title='Audio settings'>
+                <PanelSectionRow>
+                    <WaitToggle
+                        label='Enable EQ in Desktop Mode'
+                        checked={data?.settings?.enableInDesktop ?? true}
+                        onChange={setDesktopEQ}
+                        bottomSeparator='none'
+                    />
+                </PanelSectionRow>
+            </PanelSection>
             <PanelSection title='Update and diagnostics'>
                 <PanelSectionRow>
                     <Field label={`DeckSP v${PLUGIN_VERSION}`} description='Plugin version' />
