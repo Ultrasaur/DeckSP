@@ -72,6 +72,7 @@ class OnDisk:
             self.profiles = ExtendedSettings(name="profiles-data", settings_directory=dir)
             self.vdc_db_selections = ExtendedSettings(name='vdc-db-selections', settings_directory=dir)
             self.eel_cache = ExtendedSettings(name='eel-parameters', settings_directory=dir)
+            self.eq_profile_preamp = ExtendedSettings(name='eq-profile-preamp', settings_directory=dir)
     
     class Shared:
         def __init__(self):
@@ -609,12 +610,12 @@ class Plugin:
     
     # general-frontend-call
     def _get_eq_profile_preamp_settings(self, profile_name):
-        settings = OnDisk.user.settings.getSetting('eqProfilePreamp') or {}
+        settings = OnDisk.user.eq_profile_preamp.settings or {}
         profile_settings = settings.get(profile_name)
         if not isinstance(profile_settings, dict):
             profile_settings = {'preamp': 0.0, 'left_offset': 0.0}
             settings[profile_name] = profile_settings
-            OnDisk.user.settings.setSetting('eqProfilePreamp', settings)
+            OnDisk.user.eq_profile_preamp.settings = settings
         return profile_settings
 
     def _save_eq_profile_preamp_value(self, profile_name, param_name, value):
@@ -626,7 +627,7 @@ class Plugin:
             profile_settings = {'preamp': 0.0, 'left_offset': 0.0}
         profile_settings[param_name] = float(value)
         settings[profile_name] = profile_settings
-        OnDisk.user.settings.setSetting('eqProfilePreamp', settings)
+        OnDisk.user.eq_profile_preamp.settings = settings
 
     # general-frontend-call
     async def get_eel_params_and_desc(self, path, profileId):
@@ -663,6 +664,11 @@ class Plugin:
     # general-frontend-call
     async def reset_eel_params(self):
         self.eel_parser.reset_to_defaults()
+        active_eq_profile = OnDisk.user.settings.getSetting('activeEqProfile') or 'Default'
+        for parameter in self.eel_parser.parameters:
+            name = parameter['variable_name']
+            if name in ('preamp', 'left_offset'):
+                self._save_eq_profile_preamp_value(active_eq_profile, name, parameter['current_value'])
         self._update_eel_cache_and_reload_jdsp()
     
     # general-frontend-call
