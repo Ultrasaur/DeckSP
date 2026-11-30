@@ -248,7 +248,9 @@ export const QAMEQHomePage: FC = () => {
             parameter.variable_name === name ? { ...parameter, current_value: value } : parameter
         );
         setEelData({ ...eelData, parameters: updated });
-        Backend.setEELParam(name, value).catch(error => toast('EQ parameter error', String(error).slice(0, 100)));
+        Backend.setEELParam(name, value).then(result => {
+            if (result?.path && settings) setSettings?.({ ...settings, liveprog_file: result.path });
+        }).catch(error => toast('EQ parameter error', String(error).slice(0, 100)));
     };
 
     return (
