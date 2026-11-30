@@ -334,6 +334,9 @@ class Plugin:
             output.write(script)
         os.replace(temporary, runtime_path)
 
+        previous_result = self.jdsp.get('liveprog_file')
+        previous_path = (JdspProxy.unwrap(previous_result) or '').strip() if not JdspProxy.has_error(previous_result) else ''
+
         result = self.jdsp.set_and_commit('liveprog_file', runtime_path)
         if JdspProxy.has_error(result):
             try:
@@ -348,6 +351,12 @@ class Plugin:
         active_path = (JdspProxy.unwrap(verify_result) or '').strip()
         if active_path != runtime_path:
             raise RuntimeError(f'JamesDSP reports a different Liveprog script: {active_path or "(empty)"}')
+
+        if previous_path != runtime_path and os.path.basename(previous_path).startswith('DeckSP_runtime_'):
+            try:
+                os.remove(previous_path)
+            except OSError as cleanup_error:
+                log.warning(f'Could not remove previous EQ runtime script {previous_path}: {cleanup_error}')
 
         return runtime_path
 
