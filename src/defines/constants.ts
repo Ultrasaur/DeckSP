@@ -1,4 +1,4 @@
-export const PLUGIN_VERSION = '1.2.1';
+export const PLUGIN_VERSION = '1.2.2';
 export const PLUGIN_NAME = 'PLUGIN-NAME'; //do not change here. replaced by rollup
 export const globalAppId = '769';
 export const globalProfileName = 'Global';
