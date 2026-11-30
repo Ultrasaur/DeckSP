@@ -975,6 +975,8 @@ class Plugin:
             # the bundled asset. init_user() repeats this check on the next startup.
             if channel == 'testing' and asset.get('digest'):
                 OnDisk.user.settings.setSetting(Setting.INSTALLED_TESTING_ASSET_DIGEST, asset['digest'])
+            elif channel == 'stable':
+                OnDisk.user.settings.setSetting(Setting.INSTALLED_TESTING_ASSET_DIGEST, '')
             eq_script_synced = self._install_bundled_eel_script()
             log.info(
                 f'DeckSP {channel} build installed. '
