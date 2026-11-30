@@ -334,9 +334,6 @@ class Plugin:
             output.write(script)
         os.replace(temporary, runtime_path)
 
-        previous_result = self.jdsp.get('liveprog_file')
-        previous_path = (JdspProxy.unwrap(previous_result) or '').strip() if not JdspProxy.has_error(previous_result) else ''
-
         result = self.jdsp.set_and_commit('liveprog_file', runtime_path)
         if JdspProxy.has_error(result):
             try:
