@@ -210,7 +210,10 @@ export class Backend {
     static async updateTestingBuild() {
         return await this.callPlugin('update_testing_build');
     }
-    static async getEqProfiles() {\n        return await this.callPlugin('get_eq_profiles');\n    }\n    static async getEqProfileScript(name: string) {\n        return await this.callPlugin('get_eq_profile_script', name);\n    }\n    static async selectEqProfile(name: string) {\n        return await this.callPlugin('select_eq_profile', name);\n    }\n    static async saveEqProfile(name: string, script: string) {\n        return await this.callPlugin('save_eq_profile', name, script);\n    }\n    static async deleteEqProfile(name: string) {\n        return await this.callPlugin('delete_eq_profile', name);\n    }\n    static async getEqScriptDiagnostics() {
+    static async getEqProfiles() {\n        return await this.callPlugin('get_eq_profiles');\n    }\n    static async getEqProfileScript(name: string) {\n        return await this.callPlugin('get_eq_profile_script', name);\n    }\n    static async selectEqProfile(name: string) {\n        return await this.callPlugin('select_eq_profile', name);\n    }\n    static async saveEqProfile(name: string, script: string, preamp?: { preamp: number; left_offset: number }) {
+        return await this.callPlugin('save_eq_profile', name, script, preamp);
+    }
+    static async deleteEqProfile(name: string) {\n        return await this.callPlugin('delete_eq_profile', name);\n    }\n    static async getEqScriptDiagnostics() {
         return await this.callPlugin('get_eq_script_diagnostics');
     }
     static async getStaticData() {
