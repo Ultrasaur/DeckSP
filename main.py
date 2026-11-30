@@ -610,24 +610,20 @@ class Plugin:
     
     # general-frontend-call
     def _get_eq_profile_preamp_settings(self, profile_name):
-        settings = OnDisk.user.eq_profile_preamp.settings or {}
-        profile_settings = settings.get(profile_name)
+        profile_settings = OnDisk.user.eq_profile_preamp.getSetting(profile_name)
         if not isinstance(profile_settings, dict):
             profile_settings = {'preamp': 0.0, 'left_offset': 0.0}
-            settings[profile_name] = profile_settings
-            OnDisk.user.eq_profile_preamp.settings = settings
+            OnDisk.user.eq_profile_preamp.setMultipleSettings({profile_name: profile_settings})
         return profile_settings
 
     def _save_eq_profile_preamp_value(self, profile_name, param_name, value):
         if param_name not in ('preamp', 'left_offset'):
             return
-        settings = OnDisk.user.settings.getSetting('eqProfilePreamp') or {}
-        profile_settings = settings.get(profile_name)
+        profile_settings = OnDisk.user.eq_profile_preamp.getSetting(profile_name)
         if not isinstance(profile_settings, dict):
             profile_settings = {'preamp': 0.0, 'left_offset': 0.0}
         profile_settings[param_name] = float(value)
-        settings[profile_name] = profile_settings
-        OnDisk.user.eq_profile_preamp.settings = settings
+        OnDisk.user.eq_profile_preamp.setMultipleSettings({profile_name: profile_settings})
 
     # general-frontend-call
     async def get_eel_params_and_desc(self, path, profileId):
