@@ -172,6 +172,41 @@ function generateEELScript(profileName: string, data: EQProfileData): string {
 
 const emptyProfileData = (): EQProfileData => ({ preamp: 0, left_offset: 0, filters: [] });
 
+type EQNumberFieldProps = {
+    value: number;
+    min: number;
+    max: number;
+    onCommit: (value: number) => void;
+};
+
+// Keep the text being edited locally. Committing every keystroke makes Steam's
+// Game Mode text field lose its editable intermediate value during React updates.
+const EQNumberField: FC<EQNumberFieldProps> = ({ value, min, max, onCommit }) => {
+    const [draft, setDraft] = useState(String(value));
+
+    useEffect(() => setDraft(String(value)), [value]);
+
+    const commit = () => {
+        const parsed = draft.trim() === '' ? Number.NaN : Number(draft);
+        if (!Number.isFinite(parsed)) {
+            setDraft(String(value));
+            return;
+        }
+
+        const next = Math.min(max, Math.max(min, parsed));
+        setDraft(String(next));
+        onCommit(next);
+    };
+
+    return (
+        <TextField
+            value={draft}
+            onChange={event => setDraft(event.target.value)}
+            onBlur={commit}
+        />
+    );
+};
+
 export const QAMEQHomePage: FC = () => {
     const { data: settings, setData: setSettings } = useDspSettingsContext();
     const { data: eelData, setData: setEelData, ready } = useEELDataContext();
@@ -408,17 +443,17 @@ export const QAMEQEditorPage: FC = () => {
                         </PanelSectionRow>
                         <PanelSectionRow>
                             <Field label='Frequency (Hz)' childrenLayout='below'>
-                                <TextField value={String(filter.frequency)} onChange={event => updateFilter(filter.id, { frequency: Number(event.target.value) || 20 })} />
+                                <EQNumberField value={filter.frequency} min={20} max={20000} onCommit={value => updateFilter(filter.id, { frequency: value })} />
                             </Field>
                         </PanelSectionRow>
                         <PanelSectionRow>
                             <Field label='Gain (dB)' childrenLayout='below'>
-                                <TextField value={String(filter.gain)} onChange={event => updateFilter(filter.id, { gain: Number(event.target.value) || 0 })} />
+                                <EQNumberField value={filter.gain} min={-24} max={24} onCommit={value => updateFilter(filter.id, { gain: value })} />
                             </Field>
                         </PanelSectionRow>
                         <PanelSectionRow>
                             <Field label='Q factor' childrenLayout='below'>
-                                <TextField value={String(filter.q)} onChange={event => updateFilter(filter.id, { q: Number(event.target.value) || 0.1 })} />
+                                <EQNumberField value={filter.q} min={0.1} max={10} onCommit={value => updateFilter(filter.id, { q: value })} />
                             </Field>
                         </PanelSectionRow>
                         <PanelSectionRow>
