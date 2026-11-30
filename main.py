@@ -352,12 +352,6 @@ class Plugin:
         if active_path != runtime_path:
             raise RuntimeError(f'JamesDSP reports a different Liveprog script: {active_path or "(empty)"}')
 
-        if previous_path != runtime_path and os.path.basename(previous_path).startswith('DeckSP_runtime_'):
-            try:
-                os.remove(previous_path)
-            except OSError as cleanup_error:
-                log.warning(f'Could not remove previous EQ runtime script {previous_path}: {cleanup_error}')
-
         return runtime_path
 
     def _load_eq_profile(self, name):
