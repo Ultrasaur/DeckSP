@@ -48,7 +48,7 @@ export const QAMPluginSettingsPage: FC<{}> = () => {
             }
         } catch (error: any) {
             const detail = String(error?.message ?? error ?? '');
-            const match = detail.match(/(UPD-\\d{3})\\|([a-z]+)\\|([^|\\n]+)/);
+            const match = detail.match(/(UPD-\d{3})\|([a-z]+)\|([^|\n]+)/);
             const diagnostic = match
                 ? `${match[1]} ${match[2]}: ${match[3]}`
                 : 'UPD-006 update: failed';
