@@ -809,6 +809,7 @@ class Plugin:
                             f'Update failed and rollback could not restore '
                             f'{len(rollback_failures)} file(s): {failed_paths}.{backup_status}'
                         ) from update_error
+                    log.warning('DeckSP update failed, but all changed files were restored successfully')
                     raise
 
             # Keep the JamesDSP Liveprog copy in sync immediately after updating
