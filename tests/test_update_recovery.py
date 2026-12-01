@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -29,9 +30,11 @@ class UpdateRecoveryTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.plugin_dir = self.root / "plugin"
         self.runtime_dir = self.root / "runtime"
-        self.backup_root = self.root / "backup"
+        self.update_temp_dir = self.runtime_dir / "temporary-update"
+        self.backup_root = self.update_temp_dir / "backup"
         self.plugin_dir.mkdir()
         self.runtime_dir.mkdir()
+        self.update_temp_dir.mkdir()
         self.backup_root.mkdir()
         self.logger = TestLogger()
 
@@ -103,6 +106,11 @@ class UpdateRecoveryTests(unittest.TestCase):
         self.assertTrue(manifest["files"][0]["restore_failed"])
         self.assertFalse(self.backup_root.exists())
         self.assertTrue(any(kind == "critical" for kind, _ in self.logger.messages))
+
+        # Simulate TemporaryDirectory cleanup after the updater returns.
+        shutil.rmtree(self.update_temp_dir)
+        self.assertTrue(recovery.is_dir())
+        self.assertEqual((recovery / "0").read_bytes(), b"original data")
 
 
 if __name__ == "__main__":
