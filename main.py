@@ -19,6 +19,7 @@ from settings import SettingsManager
 from env import env
 from jdspproxy import JdspProxy
 from utils import SettingDef, compare_versions, flatpak_CMD, get_xauthority, wrap_error, restart_wireplumber
+from update_recovery import rollback_update_files
 
 import decky
 
@@ -786,31 +787,27 @@ class Plugin:
                         installed_count += 1
                 except Exception as update_error:
                     log.exception('DeckSP file update failed; restoring original files')
-                    rollback_failures = []
-                    for index in range(installed_count, -1, -1):
-                        if index >= len(update_files):
-                            continue
-                        relative_parts = update_files[index][0]
-                        destination = os.path.join(plugin_dir, *relative_parts)
-                        backup_path = backup_paths[index]
-                        try:
-                            if backup_path is None:
-                                if os.path.exists(destination):
-                                    os.remove(destination)
-                            else:
-                                with open(backup_path, 'rb') as source, open(destination, 'wb') as target:
-                                    shutil.copyfileobj(source, target)
-                        except Exception as rollback_error:
-                            rollback_failures.append("/".join(relative_parts))
-                            log.exception(
-                                f'Failed to restore {"/".join(relative_parts)}: {rollback_error}'
-                            )
+                    rollback_failures, recovery_dir, preserve_error = rollback_update_files(
+                        plugin_dir,
+                        update_files,
+                        backup_paths,
+                        installed_count,
+                        backup_root,
+                        runtime_dir,
+                        log,
+                    )
                     if rollback_failures:
                         stage = 'rolling back update'
                         failed_paths = ', '.join(rollback_failures)
+                        if recovery_dir:
+                            backup_status = f' Backups were preserved at {recovery_dir}.'
+                        elif preserve_error:
+                            backup_status = f' Backup preservation also failed: {preserve_error}'
+                        else:
+                            backup_status = ''
                         raise RuntimeError(
                             f'Update failed and rollback could not restore '
-                            f'{len(rollback_failures)} file(s): {failed_paths}'
+                            f'{len(rollback_failures)} file(s): {failed_paths}.{backup_status}'
                         ) from update_error
                     raise
 
