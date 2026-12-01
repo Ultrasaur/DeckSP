@@ -41,6 +41,9 @@ jobs:
       - name: Validate Python backend
         run: python -m py_compile main.py py_modules/*.py
 
+      - name: Test updater rollback recovery
+        run: python -m unittest discover -s tests -v
+
       - name: Assemble Decky plugin archive
         shell: bash
         run: |
